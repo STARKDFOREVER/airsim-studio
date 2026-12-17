@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "airsim-studio"
+version = "4.0.0"
+description = "AirSim Studio 3.1 — Full-Stack Web Workbench + 22 Python REST APIs for AirSim / Cosys-AirSim / Project AirSim"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+desktop = ["pywebview>=5.0"]
+dev = ["pytest>=8.0", "pyinstaller>=6.0"]
+
+[project.scripts]
+airsim-studio = "airsim_studio.web_server:main"
+
+[tool.setuptools.packages.find]
+include = ["airsim_studio*"]
+
+[tool.setuptools.package-data]
+"airsim_studio" = ["web_app/*.html", "web_app/*.js"]

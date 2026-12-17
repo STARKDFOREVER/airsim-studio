@@ -1,0 +1,2637 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AirSim Studio — 多载具仿真与追逐工作台</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    :root {
+      --bg-viewport: #0b0c0e;
+      --bg-panel: #131417;
+      --bg-surface: #191b1f;
+      --bg-hover: #22252c;
+      --border: #262930;
+      --border-hi: #383c47;
+      --text: #eceef2;
+      --muted: #8b91a0;
+      --accent: #3b82f6;
+    }
+    html.light-theme {
+      --bg-viewport: #f1f5f9;
+      --bg-panel: #ffffff;
+      --bg-surface: #f8fafc;
+      --bg-hover: #e2e8f0;
+      --border: #cbd5e1;
+      --border-hi: #94a3b8;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    html.light-theme body, html.light-theme .bg-\[\#0b0c0e\] { background: #f1f5f9 !important; color: #0f172a !important; }
+    html.light-theme .bg-\[\#131417\], html.light-theme .bg-\[\#16181d\] { background: #ffffff !important; color: #0f172a !important; }
+    html.light-theme .bg-\[\#191b1f\], html.light-theme .bg-\[\#0e1014\] { background: #f8fafc !important; color: #0f172a !important; }
+    html.light-theme .border-\[\#262930\], html.light-theme .border-\[\#2d313b\] { border-color: #cbd5e1 !important; }
+    html.light-theme .text-\[\#cbd5e1\], html.light-theme .text-\[\#d1d5db\], html.light-theme .text-\[\#eceef2\] { color: #1e293b !important; }
+    html.light-theme .glass-hud { background: rgba(255,255,255,0.88) !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: var(--bg-viewport);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      font-size: 13px;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2d313b; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f4554; }
+    .studio-input {
+      background: #0e1014;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--text);
+      padding: 4px 8px;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.12s;
+    }
+    .studio-input:focus { border-color: var(--accent); }
+    .studio-btn {
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .studio-btn:hover { background: var(--bg-hover); border-color: var(--border-hi); }
+    .studio-btn-primary {
+      background: #2563eb;
+      border: 1px solid #2563eb;
+      color: #ffffff;
+    }
+    .studio-btn-primary:hover { background: #3b82f6; border-color: #3b82f6; }
+    .nav-tab {
+      height: 44px;
+      padding: 0 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: color 0.12s, border-color 0.12s;
+      white-space: nowrap;
+    }
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+    .vp-pill {
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 4px;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.12s;
+    }
+    .vp-pill:hover { color: var(--text); }
+    .vp-pill.active { background: #262a33; color: #ffffff; font-weight: 600; }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      background: #2c303a;
+      border-radius: 2px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      border: 2px solid #3b82f6;
+      cursor: pointer;
+    }
+    .glass-hud {
+      background: rgba(19, 20, 23, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen select-none">
+
+  <!-- 1. TOP STUDIO CHROME (44px) -->
+  <header class="h-11 bg-[#131417] border-b border-[#262930] px-3 flex items-center justify-between gap-3 shrink-0 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <!-- Crisp geometric vector brand mark -->
+      <div class="w-6 h-6 rounded-[5px] bg-[#2563eb] flex items-center justify-center shrink-0">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 21 20 12 15.5 3 20 12 2"></polygon>
+        </svg>
+      </div>
+      <span class="font-semibold text-[13.5px] tracking-tight text-[#eceef2] whitespace-nowrap">AirSim Studio</span>
+      <span class="text-[#4a4f5e]">/</span>
+      <select id="scenario-select" class="studio-input bg-transparent border-transparent hover:border-[#262930] font-medium text-[12.5px] max-w-[160px] cursor-pointer"></select>
+    </div>
+
+    <!-- Center Workspace Tabs -->
+    <nav class="flex items-center gap-0.5 overflow-x-auto" id="main-tabs">
+      <button class="nav-tab active" data-tab="studio"><i data-lucide="box" class="w-3.5 h-3.5"></i>视口与编排</button>
+      <button class="nav-tab" data-tab="engine"><i data-lucide="cpu" class="w-3.5 h-3.5"></i>引擎与部署</button>
+      <button class="nav-tab" data-tab="batch"><i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>批量评测</button>
+      <button class="nav-tab" data-tab="replay"><i data-lucide="film" class="w-3.5 h-3.5"></i>轨迹回放</button>
+      <button class="nav-tab" data-tab="docs"><i data-lucide="book-open" class="w-3.5 h-3.5"></i>文档库</button>
+    </nav>
+
+    <!-- Right Action Controls -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btn-cmd" class="studio-btn text-[#8b91a0] bg-[#0e1014] hidden md:inline-flex" title="全局命令搜索">
+        <i data-lucide="search" class="w-3.5 h-3.5"></i>
+        <span>搜索…</span>
+        <kbd class="mono text-[10px] px-1 py-0.5 rounded bg-[#1d2027] text-[#8b91a0]">Ctrl K</kbd>
+      </button>
+      <button id="btn-undo" class="studio-btn px-2" title="撤销 (Ctrl+Z)"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i></button>
+      <button id="btn-redo" class="studio-btn px-2" title="重做 (Ctrl+Y)"><i data-lucide="redo-2" class="w-3.5 h-3.5"></i></button>
+      <button id="btn-theme" class="studio-btn px-2" title="切换深色/浅色主题"><i data-lucide="sun-moon" class="w-3.5 h-3.5"></i></button>
+      <button id="btn-lang" class="studio-btn px-2 mono text-[11px]" title="切换中/英文">EN</button>
+      <button id="btn-dryrun" class="studio-btn">
+        <i data-lucide="play" class="w-3.5 h-3.5 text-[#3b82f6]" id="dryrun-icon"></i>
+        <span id="dryrun-label">离线演练</span>
+      </button>
+      <button id="btn-export-settings" class="studio-btn studio-btn-primary">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+        <span>部署配置</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 2. MAIN WORKSPACE STACK -->
+  <main class="flex-1 min-h-0 relative overflow-hidden">
+
+    <!-- WORKSPACE A: 视口与编排 (Unreal / Foxglove 3-Pane IDE) -->
+    <section id="view-studio" class="flex h-full w-full">
+      <!-- Left Outliner (252px) -->
+      <aside class="w-[252px] bg-[#131417] border-r border-[#262930] flex flex-col shrink-0">
+        <div class="h-9 px-3 border-b border-[#262930] flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0]">场景大纲</span>
+          <div class="flex items-center gap-1">
+            <button id="btn-add-drone" class="p-1 rounded hover:bg-[#22252c] text-[#8b91a0] hover:text-white" title="添加无人机"><i data-lucide="send" class="w-3.5 h-3.5"></i></button>
+            <button id="btn-add-car" class="p-1 rounded hover:bg-[#22252c] text-[#8b91a0] hover:text-white" title="添加地面车辆"><i data-lucide="car" class="w-3.5 h-3.5"></i></button>
+            <button id="btn-add-obs" class="p-1 rounded hover:bg-[#22252c] text-[#8b91a0] hover:text-white" title="添加障碍物"><i data-lucide="cuboid" class="w-3.5 h-3.5"></i></button>
+            <button id="btn-wizard" class="p-1 rounded hover:bg-[#22252c] text-[#8b91a0] hover:text-white" title="分步建场向导"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i></button>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-2 space-y-3" id="outliner-tree"></div>
+
+        <!-- Bottom Relations Panel inside Outliner -->
+        <div class="border-t border-[#262930] p-2.5 bg-[#101114]">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0]">任务关系</span>
+            <button id="btn-add-rel-open" class="text-[11px] text-[#3b82f6] hover:underline">+ 连线</button>
+          </div>
+          <div id="relations-list" class="space-y-1 max-h-28 overflow-y-auto text-[11.5px]"></div>
+        </div>
+      </aside>
+
+      <!-- Center Full-Bleed Viewport -->
+      <div class="flex-1 relative bg-[#0b0c0e] min-w-0 flex flex-col overflow-hidden">
+        <!-- Floating Top-Left Viewport Mode Bar -->
+        <div class="absolute top-3 left-3 z-10 glass-hud rounded-md p-1 flex items-center gap-0.5">
+          <button class="vp-pill active" data-vp="3d"><i data-lucide="globe" class="w-3.5 h-3.5"></i>3D 透视</button>
+          <button class="vp-pill" data-vp="2d"><i data-lucide="crosshair" class="w-3.5 h-3.5"></i>2D 战术图</button>
+          <button class="vp-pill" data-vp="sensors"><i data-lucide="aperture" class="w-3.5 h-3.5"></i>多路传感器</button>
+          <button class="vp-pill" data-vp="telemetry"><i data-lucide="activity" class="w-3.5 h-3.5"></i>实时遥测</button>
+        </div>
+
+        <!-- Floating Top-Right Telemetry HUD -->
+        <div class="absolute top-3 right-3 z-10 glass-hud rounded-md px-3 py-1.5 flex items-center gap-3 text-[11.5px] mono">
+          <span class="flex items-center gap-1.5">
+            <span id="hud-dot" class="w-2 h-2 rounded-full bg-[#64748b]"></span>
+            <span id="hud-state" class="text-[#cbd5e1]">待机</span>
+          </span>
+          <span class="text-[#3f4554]">|</span>
+          <span id="hud-time" class="text-[#94a3b8]">T 0.0s</span>
+          <span id="hud-dist" class="text-[#94a3b8]">MIN --m</span>
+          <span id="hud-wind" class="text-[#94a3b8]">WIND 2.5m/s</span>
+          <button id="btn-save-replay" class="text-[#3b82f6] hover:text-[#60a5fa] font-sans font-medium ml-1">存为回放</button>
+        </div>
+
+        <!-- Viewport Layer 1: Three.js Real 3D WebGL Scene -->
+        <div id="vp-3d" class="w-full h-full relative">
+          <canvas id="canvas-3d" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+        </div>
+
+        <!-- Viewport Layer 2: High-DPI 2D Drag-and-Drop Tactical Map -->
+        <div id="vp-2d" class="w-full h-full relative hidden">
+          <canvas id="canvas-2d" class="w-full h-full block cursor-crosshair"></canvas>
+        </div>
+
+        <!-- Viewport Layer 3: 4-Channel Realistic Sensor Viewfinders -->
+        <div id="vp-sensors" class="w-full h-full hidden p-14 pt-14 grid grid-cols-2 grid-rows-2 gap-3 bg-[#0b0c0e]">
+          <div class="relative border border-[#262930] rounded-md overflow-hidden bg-[#0e1014]">
+            <canvas id="sensor-rgb" class="w-full h-full block"></canvas>
+            <div class="absolute top-2 left-2.5 mono text-[10.5px] text-[#cbd5e1] bg-black/60 px-2 py-0.5 rounded">CAM_01 · RGB SCENE</div>
+          </div>
+          <div class="relative border border-[#262930] rounded-md overflow-hidden bg-[#0e1014]">
+            <canvas id="sensor-depth" class="w-full h-full block"></canvas>
+            <div class="absolute top-2 left-2.5 mono text-[10.5px] text-[#cbd5e1] bg-black/60 px-2 py-0.5 rounded">CAM_02 · DEPTH PLANAR</div>
+          </div>
+          <div class="relative border border-[#262930] rounded-md overflow-hidden bg-[#0e1014]">
+            <canvas id="sensor-seg" class="w-full h-full block"></canvas>
+            <div class="absolute top-2 left-2.5 mono text-[10.5px] text-[#cbd5e1] bg-black/60 px-2 py-0.5 rounded">CAM_03 · SEGMENTATION / IR</div>
+          </div>
+          <div class="relative border border-[#262930] rounded-md overflow-hidden bg-[#0e1014]">
+            <canvas id="sensor-lidar" class="w-full h-full block"></canvas>
+            <div class="absolute top-2 left-2.5 mono text-[10.5px] text-[#38bdf8] bg-black/60 px-2 py-0.5 rounded">LIDAR_360 · POINT CLOUD</div>
+          </div>
+        </div>
+
+        <!-- Viewport Layer 4: Live Chart.js Telemetry & Vehicle Matrix -->
+        <div id="vp-telemetry" class="w-full h-full hidden pt-14 px-5 pb-16 overflow-y-auto bg-[#0b0c0e]">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+            <div class="bg-[#131417] border border-[#262930] rounded-md p-3">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0] mb-2">帧率 (FPS) 与 通信延迟 (ms)</div>
+              <div class="relative h-56"><canvas id="chart-live-perf"></canvas></div>
+            </div>
+            <div class="bg-[#131417] border border-[#262930] rounded-md p-3">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0] mb-2">追逐最小距离收敛曲线 (m)</div>
+              <div class="relative h-56"><canvas id="chart-live-dist"></canvas></div>
+            </div>
+          </div>
+          <div class="bg-[#131417] border border-[#262930] rounded-md overflow-hidden">
+            <table class="w-full text-left border-collapse text-[12px]">
+              <thead class="bg-[#191b1f] text-[#8b91a0] text-[11px] uppercase border-b border-[#262930]">
+                <tr><th class="py-2 px-3">载具</th><th class="py-2 px-3">类型</th><th class="py-2 px-3">角色</th><th class="py-2 px-3">位置 (X, Y, Z)</th><th class="py-2 px-3">速度 (m/s)</th><th class="py-2 px-3">模式</th></tr>
+              </thead>
+              <tbody id="live-telem-tbody" class="divide-y divide-[#22252c] mono"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Floating Bottom-Center DaVinci Transport Bar -->
+        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 glass-hud rounded-md px-3 py-1.5 flex items-center gap-2 whitespace-nowrap">
+          <button id="btn-vp-play" class="studio-btn py-1 px-2.5"><i data-lucide="play" class="w-3.5 h-3.5"></i><span>运行</span></button>
+          <button id="btn-vp-reset" class="studio-btn py-1 px-2" title="重置位置"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
+          <div class="h-4 w-px bg-[#2c303a]"></div>
+          <button id="btn-vp-patrol" class="studio-btn py-1 px-2.5" title="为当前载具生成矩形航点巡逻"><i data-lucide="route" class="w-3.5 h-3.5"></i><span>矩形巡逻</span></button>
+          <button id="btn-vp-auto" class="studio-btn py-1 px-2.5" title="恢复自动追逐"><i data-lucide="navigation" class="w-3.5 h-3.5"></i><span>自动追逐</span></button>
+          <div class="h-4 w-px bg-[#2c303a]"></div>
+          <span class="text-[11px] text-[#8b91a0] mono hidden sm:inline whitespace-nowrap">左键旋转 · 滚轮缩放 · WASD 遥控</span>
+        </div>
+      </div>
+
+      <!-- Right Inspector (308px) -->
+      <aside class="w-[308px] bg-[#131417] border-l border-[#262930] flex flex-col shrink-0">
+        <div class="h-9 px-2 border-b border-[#262930] flex items-center gap-1">
+          <button class="vp-pill active flex-1 justify-center" data-insp="props">属性与传感器</button>
+          <button class="vp-pill flex-1 justify-center" data-insp="teleop">飞控遥控</button>
+          <button class="vp-pill flex-1 justify-center" data-insp="env">天气信道</button>
+        </div>
+
+        <div id="insp-props" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
+
+        <div id="insp-teleop" class="flex-1 overflow-y-auto p-3 space-y-3 hidden">
+          <div>
+            <label class="block text-[11px] text-[#8b91a0] mb-1">接管目标载具</label>
+            <select id="teleop-target" class="studio-input w-full"></select>
+          </div>
+          <div class="p-2.5 rounded bg-[#191b1f] border border-[#262930] space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11.5px] font-semibold">手动速度 / 油门控制</span>
+              <span id="teleop-mode-tag" class="mono text-[10.5px] text-[#3b82f6]">AUTO</span>
+            </div>
+            <div><div class="flex justify-between text-[11px] text-[#8b91a0]"><span>前向 Vx / 油门</span><span id="val-vx" class="mono">0.0</span></div><input id="sl-vx" type="range" min="-15" max="15" step="0.5" value="0" class="w-full" /></div>
+            <div><div class="flex justify-between text-[11px] text-[#8b91a0]"><span>横移 Vy / 转向</span><span id="val-vy" class="mono">0.0</span></div><input id="sl-vy" type="range" min="-15" max="15" step="0.5" value="0" class="w-full" /></div>
+            <div><div class="flex justify-between text-[11px] text-[#8b91a0]"><span>升降 Vz</span><span id="val-vz" class="mono">0.0</span></div><input id="sl-vz" type="range" min="-8" max="8" step="0.5" value="0" class="w-full" /></div>
+            <div><div class="flex justify-between text-[11px] text-[#8b91a0]"><span>偏航转向 Yaw</span><span id="val-yaw" class="mono">0.0</span></div><input id="sl-yaw" type="range" min="-90" max="90" step="5" value="0" class="w-full" /></div>
+            <label class="flex items-center gap-2 text-[11px] text-[#cbd5e1] pt-0.5 cursor-pointer"><input id="chk-autorecord" type="checkbox" checked class="accent-[#3b82f6]" /><span>演练/遥控自动录制回放</span></label>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="btn-teleop-fwd" class="studio-btn justify-center">前飞 / 加速</button>
+              <button id="btn-teleop-stop" class="studio-btn justify-center text-[#ef4444]">悬停 / 急停</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1 pt-1">
+              <button class="studio-btn justify-center text-[11px] px-1 hl-cmd" data-cmd="arm">解锁</button>
+              <button class="studio-btn justify-center text-[11px] px-1 hl-cmd" data-cmd="takeoff">起飞</button>
+              <button class="studio-btn justify-center text-[11px] px-1 hl-cmd" data-cmd="land">降落</button>
+              <button class="studio-btn justify-center text-[11px] px-1 hl-cmd" data-cmd="hover">悬停</button>
+            </div>
+          </div>
+          <div class="p-2.5 rounded bg-[#191b1f] border border-[#262930] space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11.5px] font-semibold">航点巡逻任务</span>
+              <button id="btn-wp-rect" class="text-[11px] text-[#3b82f6] hover:underline">一键矩形</button>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="wp-x" type="number" value="15" class="studio-input w-20" placeholder="X" />
+              <input id="wp-y" type="number" value="10" class="studio-input w-20" placeholder="Y" />
+              <button id="btn-wp-add" class="studio-btn flex-1 justify-center">+ 航点</button>
+            </div>
+            <div id="wp-list" class="space-y-1 max-h-32 overflow-y-auto mono text-[11px] text-[#94a3b8]"></div>
+          </div>
+        </div>
+
+        <div id="insp-env" class="flex-1 overflow-y-auto p-3 space-y-3 hidden">
+          <div class="space-y-2.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0]">天气与光照（实时作用于 3D 视口）</div>
+            <div><div class="flex justify-between text-[11px]"><span>光照时刻</span><span id="lbl-tod" class="mono">11:00</span></div><input id="env-tod" type="range" min="0" max="23" step="1" value="11" class="w-full" /></div>
+            <div><div class="flex justify-between text-[11px]"><span>风速干扰</span><span id="lbl-wind" class="mono">2.5 m/s</span></div><input id="env-wind" type="range" min="0" max="20" step="0.5" value="2.5" class="w-full" /></div>
+            <div><div class="flex justify-between text-[11px]"><span>降雨强度</span><span id="lbl-rain" class="mono">0.0</span></div><input id="env-rain" type="range" min="0" max="1" step="0.1" value="0" class="w-full" /></div>
+            <div><div class="flex justify-between text-[11px]"><span>降雪强度</span><span id="lbl-snow" class="mono">0.0</span></div><input id="env-snow" type="range" min="0" max="1" step="0.1" value="0" class="w-full" /></div>
+            <div><div class="flex justify-between text-[11px]"><span>大雾能见度</span><span id="lbl-fog" class="mono">0.0</span></div><input id="env-fog" type="range" min="0" max="1" step="0.1" value="0" class="w-full" /></div>
+            <div><div class="flex justify-between text-[11px]"><span>仿真倍速</span><span id="lbl-clock" class="mono">1.0x</span></div><input id="env-clock" type="range" min="0.5" max="4" step="0.25" value="1" class="w-full" /></div>
+          </div>
+          <div class="border-t border-[#262930] pt-3 space-y-2.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0]">多机通信信道</div>
+            <select id="env-comm-mode" class="studio-input w-full">
+              <option value="target_share">目标共享 (target_share)</option>
+              <option value="broadcast">全员广播 (broadcast)</option>
+              <option value="leader_cmd">队长指令 (leader_cmd)</option>
+            </select>
+            <div><div class="flex justify-between text-[11px]"><span>通信延迟</span><span id="lbl-lat" class="mono">22 ms</span></div><input id="env-lat" type="range" min="0" max="200" step="5" value="22" class="w-full" /></div>
+            <div><div class="flex justify-between text-[11px]"><span>丢包率</span><span id="lbl-loss" class="mono">1.5%</span></div><input id="env-loss" type="range" min="0" max="30" step="0.5" value="1.5" class="w-full" /></div>
+            <div><div class="flex justify-between text-[11px]"><span>最大通信距离</span><span id="lbl-range" class="mono">120 m</span></div><input id="env-range" type="range" min="20" max="300" step="10" value="120" class="w-full" /></div>
+            <label class="flex items-center gap-2 text-[11px] text-[#cbd5e1] cursor-pointer"><input id="env-los" type="checkbox" checked class="accent-[#3b82f6]" /><span>3D 建筑遮挡衰减 / 视线脱锁</span></label>
+            <label class="flex items-center gap-2 text-[11px] text-[#ef4444] cursor-pointer"><input id="env-jam" type="checkbox" class="accent-[#ef4444]" /><span>启用电磁干扰 / 通信断链测试</span></label>
+            <div class="grid grid-cols-2 gap-1.5 pt-1">
+              <button id="btn-comm-encircle" class="studio-btn justify-center text-[11px]">广播合围指令</button>
+              <button id="btn-comm-sighting" class="studio-btn justify-center text-[11px]">注入目标坐标</button>
+            </div>
+            <div class="pt-1 space-y-1.5">
+              <label class="block text-[10.5px] text-[#8b91a0]">实体通信协议</label>
+              <select id="env-protocol" class="studio-input w-full text-[11.5px]">
+                <option value="MAVLink v2">MAVLink v2 (无人机 ↔ 无人机/地面站)</option>
+                <option value="C-V2X">C-V2X / ETSI CAM (车辆 ↔ 车辆/路侧)</option>
+                <option value="ROS 2 / DDS">ROS 2 / DDS (空地异构协同感知)</option>
+                <option value="AirSim-RPC">AirSim Msgpack-RPC / UDP</option>
+              </select>
+              <button id="btn-mavlink-decoder" class="studio-btn studio-btn-primary w-full justify-center text-[11.5px]">MAVLink / 多协议报文记录与解码器</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- WORKSPACE B: 引擎与部署 -->
+    <section id="view-engine" class="hidden h-full w-full flex">
+      <div class="w-[390px] bg-[#131417] border-r border-[#262930] p-4 flex flex-col gap-3.5 overflow-y-auto shrink-0">
+        <div class="flex items-center justify-between">
+          <h2 class="font-semibold text-[13.5px]">仿真器引擎与地图管理</h2>
+          <button id="btn-releases" class="text-[12px] text-[#3b82f6] hover:underline">官方版本下载</button>
+        </div>
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-md bg-[#0e1014] border border-[#262930]" id="engine-pills">
+          <button class="vp-pill active justify-center" data-engine="AirSim">AirSim</button>
+          <button class="vp-pill justify-center" data-engine="Cosys-AirSim">Cosys</button>
+          <button class="vp-pill justify-center" data-engine="Project AirSim">Project</button>
+        </div>
+
+        <!-- Local Map Scanner & Manual Import -->
+        <div class="p-2.5 rounded bg-[#191b1f] border border-[#262930] space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11.5px] font-semibold">本机地图扫描 / 手动导入</span>
+            <button id="btn-scan-maps" class="text-[11px] text-[#3b82f6] hover:underline">自动扫描</button>
+          </div>
+          <div class="flex gap-1.5">
+            <input id="eng-map-path" type="text" placeholder="输入地图 .exe 或 .uproject 路径" class="studio-input flex-1 mono text-[11.5px]" />
+            <button id="btn-import-map" class="studio-btn px-2.5">导入</button>
+          </div>
+          <div id="eng-map-list" class="max-h-24 overflow-y-auto space-y-1 text-[11px] mono text-[#94a3b8]">
+            <div class="px-2 py-1 rounded bg-[#131417] border border-[#262930] flex justify-between"><span>Blocks (默认内置)</span><span class="text-[#22c55e]">就绪</span></div>
+          </div>
+        </div>
+
+        <!-- Simulator Process Lifecycle & RPC -->
+        <div class="p-2.5 rounded bg-[#191b1f] border border-[#262930] space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11.5px] font-semibold">仿真器启停与 RPC 连接</span>
+            <span id="sim-proc-status" class="mono text-[10.5px] text-[#8b91a0]">未启动</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-[10.5px] text-[#8b91a0] mb-0.5">RPC 主机</label><input id="eng-host" type="text" value="127.0.0.1" class="studio-input w-full mono" /></div>
+            <div><label class="block text-[10.5px] text-[#8b91a0] mb-0.5">RPC 端口</label><input id="eng-port" type="number" value="41451" class="studio-input w-full mono" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-[10.5px] text-[#8b91a0] mb-0.5">地图资源名称</label><input id="eng-map" type="text" value="Blocks" class="studio-input w-full" /></div>
+            <div><label class="block text-[10.5px] text-[#8b91a0] mb-0.5">渲染模式</label>
+              <select id="eng-render" class="studio-input w-full">
+                <option value="windowed">窗口 1280×720</option>
+                <option value="headless">无头离屏</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 pt-1">
+            <button id="btn-sim-start" class="studio-btn justify-center text-[#22c55e]">启动</button>
+            <button id="btn-sim-stop" class="studio-btn justify-center text-[#ef4444]">停止</button>
+            <button id="btn-sim-restart" class="studio-btn justify-center">重启</button>
+            <button id="btn-rpc-connect" class="studio-btn studio-btn-primary justify-center">连 RPC</button>
+          </div>
+          <div id="sim-diag-log" class="text-[11px] mono text-[#94a3b8] bg-[#0e1014] border border-[#262930] rounded p-2 max-h-20 overflow-y-auto">
+            端口 41451 / 8989 待检测 · 支持本地 Python 后端真实启停与崩溃诊断
+          </div>
+        </div>
+
+        <!-- Multi-Machine Distributed Config -->
+        <div class="p-2.5 rounded bg-[#191b1f] border border-[#262930] space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11.5px] font-semibold">多机分布式节点列表</span>
+            <button id="btn-dist-refresh" class="text-[11px] text-[#3b82f6] hover:underline">刷新拓扑</button>
+          </div>
+          <input id="dist-hosts" type="text" value="127.0.0.1:41451, 192.168.1.102:41451" class="studio-input w-full mono text-[11px]" />
+        </div>
+
+        <div class="border-t border-[#262930] pt-3 space-y-2">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0]">内置 8 套快捷场景模板</div>
+          <div id="template-list" class="space-y-1"></div>
+        </div>
+      </div>
+
+      <div class="flex-1 flex flex-col bg-[#0b0c0e] min-w-0">
+        <div class="h-10 px-4 bg-[#131417] border-b border-[#262930] flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1">
+            <button id="eng-tab-settings" class="vp-pill active mono text-[11.5px]">settings.json</button>
+            <button id="eng-tab-dist" class="vp-pill mono text-[11.5px]">distributed_config.json</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-deploy-local" class="studio-btn text-[#22c55e] border-[#22c55e]/40"><i data-lucide="hard-drive-download" class="w-3.5 h-3.5"></i>写入本机目录(自动备份)</button>
+            <button id="btn-copy-json" class="studio-btn"><i data-lucide="copy" class="w-3.5 h-3.5"></i>复制</button>
+            <button id="btn-dl-json" class="studio-btn"><i data-lucide="file-down" class="w-3.5 h-3.5"></i>下载 JSON</button>
+            <button id="btn-dl-bundle" class="studio-btn studio-btn-primary"><i data-lucide="package" class="w-3.5 h-3.5"></i>导出完整任务包</button>
+          </div>
+        </div>
+        <pre id="settings-code" class="flex-1 overflow-auto p-5 mono text-[12px] leading-relaxed text-[#cbd5e1] select-text"></pre>
+      </div>
+    </section>
+
+    <!-- WORKSPACE C: 批量评测 -->
+    <section id="view-batch" class="hidden h-full w-full flex flex-col bg-[#0b0c0e]">
+      <div class="h-11 px-4 bg-[#131417] border-b border-[#262930] flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-1.5 text-[12px] text-[#8b91a0]">轮次<input id="batch-runs" type="number" value="8" min="1" max="24" class="studio-input w-16 mono" /></label>
+          <label class="flex items-center gap-1.5 text-[12px] text-[#8b91a0]">时长(s)<input id="batch-dur" type="number" value="14" min="5" max="40" class="studio-input w-16 mono" /></label>
+          <label class="flex items-center gap-1.5 text-[12px] text-[#8b91a0]">最大风速<input id="batch-wind" type="number" value="6" min="0" max="20" class="studio-input w-16 mono" /></label>
+          <button id="btn-run-batch" class="studio-btn studio-btn-primary"><i data-lucide="play" class="w-3.5 h-3.5"></i>运行批量扫描</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-batch-csv" class="studio-btn"><i data-lucide="table" class="w-3.5 h-3.5"></i>导出 CSV</button>
+          <button id="btn-batch-json" class="studio-btn"><i data-lucide="file-json" class="w-3.5 h-3.5"></i>导出 JSON</button>
+        </div>
+      </div>
+
+      <!-- Hairline 4-column KPI strip -->
+      <div class="grid grid-cols-4 bg-[#131417] border-b border-[#262930] divide-x divide-[#262930] shrink-0">
+        <div class="px-5 py-3"><div class="text-[11px] text-[#8b91a0]">捕获成功率</div><div id="kpi-rate" class="text-xl font-semibold mono mt-0.5">--</div></div>
+        <div class="px-5 py-3"><div class="text-[11px] text-[#8b91a0]">平均捕获耗时</div><div id="kpi-time" class="text-xl font-semibold mono mt-0.5">--</div></div>
+        <div class="px-5 py-3"><div class="text-[11px] text-[#8b91a0]">平均最近距离</div><div id="kpi-dist" class="text-xl font-semibold mono mt-0.5">--</div></div>
+        <div class="px-5 py-3"><div class="text-[11px] text-[#8b91a0]">已完成轮次</div><div id="kpi-done" class="text-xl font-semibold mono mt-0.5">0</div></div>
+      </div>
+
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+        <div class="lg:col-span-7 overflow-y-auto border-r border-[#262930]">
+          <table class="w-full text-left border-collapse text-[12px]">
+            <thead class="bg-[#131417] text-[#8b91a0] text-[11px] uppercase sticky top-0 border-b border-[#262930]">
+              <tr><th class="py-2.5 px-4">轮次</th><th class="py-2.5 px-3">速度倍率</th><th class="py-2.5 px-3">风速</th><th class="py-2.5 px-3">结果</th><th class="py-2.5 px-3">耗时(s)</th><th class="py-2.5 px-3">最近距(m)</th><th class="py-2.5 px-3">回放</th></tr>
+            </thead>
+            <tbody id="batch-tbody" class="divide-y divide-[#1f2229] mono"></tbody>
+          </table>
+        </div>
+        <div class="lg:col-span-5 p-4 flex flex-col bg-[#0e1014]">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0] mb-3">各轮次捕获耗时与最小距离对比</div>
+          <div class="relative flex-1 min-h-[240px]"><canvas id="chart-batch"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKSPACE D: 轨迹回放 -->
+    <section id="view-replay" class="hidden h-full w-full flex">
+      <aside class="w-[240px] bg-[#131417] border-r border-[#262930] flex flex-col shrink-0">
+        <div class="h-9 px-3 border-b border-[#262930] flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0]">回放记录库</span>
+          <span id="replay-count" class="mono text-[11px] text-[#64748b]">0</span>
+        </div>
+        <div id="replay-lib" class="flex-1 overflow-y-auto divide-y divide-[#1f2229]"></div>
+      </aside>
+      <div class="flex-1 flex flex-col bg-[#0b0c0e] min-w-0">
+        <div class="flex-1 relative">
+          <canvas id="canvas-replay" class="w-full h-full block"></canvas>
+          <div id="replay-hud" class="absolute top-3 left-3 glass-hud rounded px-3 py-1 mono text-[11.5px] text-[#cbd5e1]">选择左侧回放记录开始复盘</div>
+        </div>
+        <div class="h-12 px-4 bg-[#131417] border-t border-[#262930] flex items-center gap-3">
+          <button id="btn-rep-play" class="studio-btn studio-btn-primary py-1"><i data-lucide="play" class="w-3.5 h-3.5"></i><span>播放</span></button>
+          <input id="rep-scrub" type="range" min="0" max="0" value="0" class="flex-1" />
+          <span id="rep-time" class="mono text-[11.5px] text-[#94a3b8] w-24 text-right">0.0s / 0.0s</span>
+          <select id="rep-speed" class="studio-input mono">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="2">2.0x</option>
+            <option value="4">4.0x</option>
+          </select>
+        </div>
+      </div>
+      <aside class="w-[240px] bg-[#131417] border-l border-[#262930] flex flex-col shrink-0">
+        <div class="h-9 px-3 border-b border-[#262930] flex items-center">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0]">关键事件时间轴</span>
+        </div>
+        <div id="replay-events" class="flex-1 overflow-y-auto p-2 space-y-1.5 text-[11.5px]"></div>
+      </aside>
+    </section>
+
+    <!-- WORKSPACE E: 文档库 -->
+    <section id="view-docs" class="hidden h-full w-full flex">
+      <aside class="w-[260px] bg-[#131417] border-r border-[#262930] flex flex-col shrink-0">
+        <div class="p-2.5 border-b border-[#262930]">
+          <input id="doc-search" type="text" placeholder="搜索文档关键词…" class="studio-input w-full" />
+        </div>
+        <div id="doc-list" class="flex-1 overflow-y-auto divide-y divide-[#1f2229]"></div>
+      </aside>
+      <div class="flex-1 overflow-y-auto bg-[#0b0c0e] p-8">
+        <div class="max-w-3xl">
+          <div id="doc-cat" class="mono text-[11px] text-[#3b82f6] uppercase tracking-wider mb-1"></div>
+          <h1 id="doc-title" class="text-xl font-semibold mb-2"></h1>
+          <p id="doc-summary" class="text-[#8b91a0] text-[13px] mb-6 pb-4 border-b border-[#262930]"></p>
+          <pre id="doc-body" class="whitespace-pre-wrap font-sans text-[13.5px] leading-7 text-[#d1d5db]"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 3. BOTTOM STATUS BAR (26px) -->
+  <footer class="h-[26px] bg-[#131417] border-t border-[#262930] px-3 flex items-center justify-between text-[11px] text-[#8b91a0] shrink-0">
+    <div class="flex items-center gap-3 mono">
+      <span id="foot-summary">AirSim · 无人机 1 · 车辆 2 · 障碍 2</span>
+      <span id="foot-val" class="text-[#22c55e] cursor-pointer hover:underline">校验通过</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <span id="foot-backend" class="mono text-[#8b91a0]">离线沙盒模式</span>
+      <span>WebGL 3D + 2D 就绪</span>
+      <span class="mono">v4.0</span>
+    </div>
+  </footer>
+
+  <!-- MODAL OVERLAY (Command Palette / Releases / Wizard / Code / Toast) -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 bg-black/65 z-50 flex items-center justify-center p-4">
+    <div id="modal-box" class="bg-[#16181d] border border-[#2d313b] rounded-lg w-full max-w-xl shadow-2xl overflow-hidden"></div>
+  </div>
+  <div id="toast" class="hidden fixed bottom-10 right-4 z-50 glass-hud text-[12px] px-3.5 py-2 rounded-md text-[#eceef2] shadow-lg"></div>
+
+<script>
+// ===================== 1. DOMAIN DATA & TEMPLATES =====================
+const CAMERA_TYPES = [
+  ['Scene','彩色图 (RGB)'],['DepthPlanar','平面深度图'],['DepthPerspective','透视深度图'],
+  ['DepthVis','可视化深度'],['Segmentation','语义分割图'],['Infrared','红外热成像'],
+  ['OpticalFlow','光流图'],['OpticalFlowVis','可视化光流'],['DisparityNormalized','视差图'],['SurfaceNormals','表面法线']
+];
+const CAMERA_MOUNTS = [['front_center','前视'],['back_center','后视'],['left_center','左视'],['right_center','右视'],['bottom_center','下视']];
+const SENSOR_TYPES = [
+  ['Lidar','激光雷达'],['GPULidar','GPU 激光雷达'],['Radar','毫米波雷达'],['Sonar','声呐'],
+  ['GPS','GPS'],['IMU','惯导 IMU'],['Barometer','气压计'],['Magnetometer','磁力计'],['Distance','测距仪']
+];
+const OBSTACLE_MOTIONS = [
+  ['static','静止固定'],['waypoints','航点往返'],['patrol_rect','矩形巡逻'],
+  ['spline_curve','平滑曲线'],['evade_drone','遇机逃逸'],['follow_chaser','跟随追逐者']
+];
+const ALGORITHMS = {
+  pure_pursuit_drone: {
+    name: '无人机纯追踪 (Pure Pursuit)',
+    params: { max_speed: 12.0, lookahead_m: 4.5, kp_xy: 1.6, capture_radius: 3.0 },
+    code: `def compute_velocity(self_pos, target_pos, params):\n    dx, dy, dz = target_pos.x - self_pos.x, target_pos.y - self_pos.y, target_pos.z - self_pos.z\n    dist = (dx*dx + dy*dy + dz*dz)**0.5 + 1e-6\n    spd = min(params['max_speed'], dist * params['kp_xy'])\n    return (dx/dist*spd, dy/dist*spd, dz/dist*spd*0.6)`
+  },
+  ackermann_car_pursuit: {
+    name: '车辆阿克曼转向追踪 (Ackermann)',
+    params: { max_speed: 13.5, wheelbase_m: 2.7, max_steer_deg: 35.0, capture_radius: 3.5 },
+    code: `def compute_ackermann(pose, target, params):\n    alpha = math.atan2(target.y - pose.y, target.x - pose.x) - pose.yaw\n    steer = math.atan2(2.0 * params['wheelbase_m'] * math.sin(alpha), 6.0)\n    return clamp(steer, -params['max_steer_deg'], params['max_steer_deg'])`
+  },
+  evasive_maneuver: {
+    name: '目标机动逃逸 (Evasive)',
+    params: { cruise_speed: 7.5, turn_rate: 0.55 },
+    code: `def compute_evade(pos, chaser, t, params):\n    ang = math.atan2(pos.y - chaser.y, pos.x - chaser.x) + 0.5*math.sin(t*params['turn_rate'])\n    return (math.cos(ang)*params['cruise_speed'], math.sin(ang)*params['cruise_speed'], 0)`
+  }
+};
+
+const TEMPLATES = [
+  { id: 'air_ground', name: '空地协同追逐', desc: '无人机空中侦察共享目标，地面车辆与无人机联合围堵' },
+  { id: '1v1', name: '1v1 经典追逐', desc: '单架 SimpleFlight 追逐机锁定高速机动目标' },
+  { id: '2v2', name: '2v2 协同拦截', desc: '双机编队通信共享目标协同拦截两架目标机' },
+  { id: '3v2', name: '3v2 蜂群围捕', desc: '三机多角度合围两架机动目标' },
+  { id: 'urban', name: '城市建筑穿梭', desc: '密集建筑群与动态巡逻障碍物中的追逐任务' },
+  { id: 'forest', name: '密林障碍绕飞', desc: '密集树木障碍与激光雷达避障测试' },
+  { id: 'car_chase', name: '地面车辆追逐', desc: '阿克曼转向物理车高速道路追击' },
+  { id: 'blank', name: '空白画布', desc: '从零开始自由配置载具、障碍物与环境' }
+];
+
+const DOCS = [
+  { cat: '快速上手', title: '3 分钟上手 AirSim Studio', summary: '无需安装庞大的 Unreal 引擎，直接在浏览器或桌面壳完成全流程。', body: '1. 顶部下拉框或「引擎与部署」任选 1 套内置场景模板。\n2. 在「视口与编排」中拖动 3D 视角或切换 2D 战术图直接拖拽载具位置，右侧即时配置飞控、相机与 9 类传感器。\n3. 点击右上角「离线演练」即可在 3D/2D/多路传感器/实时遥测视图中实时观察追逐与避障效果。\n4. 切换到「批量评测」一键扫描多轮速度与风速组合并导出 CSV/JSON，点击任意轮次直接进入「轨迹回放」。' },
+  { cat: '引擎兼容', title: 'AirSim / Cosys-AirSim / Project AirSim 选型', summary: '三大仿真生态的配置版本、端口与传感器差异说明。', body: '• AirSim (微软原版)：SettingsVersion 1.2，默认 RPC 41451，兼容 UE4 地图包。\n• Cosys-AirSim：面向 Unreal Engine 5.x，增强毫米波雷达、GPU 激光雷达与物理车动力学。\n• Project AirSim：SettingsVersion 2.0，面向分布式异步大规模多机仿真。\n\n在「引擎与部署」切换引擎后，右侧 settings.json 会自动适配字段并支持一键导出。' },
+  { cat: '遥控与航点', title: '手动接管遥控 (WASD) 与航点巡逻', summary: '支持无人机六自由度速度控制、车辆驾驶与一键矩形巡逻。', body: '• 开启「离线演练」后，直接在键盘按 W / A / S / D 或空格急停即可实时接管当前选中的载具。\n• 在右侧「飞控遥控」可精调速度滑块，或在航点列表中点击「一键矩形」让载具沿矩形闭环巡逻。\n• 点击底栏「自动追逐」可随时将载具交还给控制算法。' },
+  { cat: '算法插件', title: '控制算法参数自动表单与代码示例', summary: '选中任意载具即可查看算法源码并在线调节增益参数。', body: '内置无人机纯追踪 (Pure Pursuit)、地面车辆阿克曼转向追踪 (Ackermann) 与目标机动逃逸三种算法。修改参数后将在下一次离线演练与批量评测中立即生效。' }
+];
+
+const RELEASES = [
+  { engine: 'AirSim', ver: 'v1.8.1-windows', date: '2022-07-18', asset: 'Blocks.zip', url: 'https://github.com/microsoft/AirSim/releases' },
+  { engine: 'Cosys-AirSim', ver: '5.8-v4.0.0', date: '2026-12-05', asset: 'Blocks_packaged_Windows_58_350.zip', url: 'https://github.com/Cosys-Lab/Cosys-AirSim/releases' },
+  { engine: 'Project AirSim', ver: 'v1.1.0', date: '2026-09-24', asset: 'Blocks-Windows-1.1.0.zip', url: 'https://github.com/iamaisim/ProjectAirSim/releases' }
+];
+
+function makeDrone(id, role, x, y, z=-6) {
+  const algo = role === 'target' ? 'evasive_maneuver' : 'pure_pursuit_drone';
+  return { id, kind:'drone', role, controller:'SimpleFlight', x, y, z, yaw:0, algo, params:{...ALGORITHMS[algo].params}, camMount:'front_center', camType:'Scene', sensors:['GPS','IMU','Lidar'], waypoints:[] };
+}
+function makeCar(id, role, x, y) {
+  const algo = role === 'target' ? 'evasive_maneuver' : 'ackermann_car_pursuit';
+  return { id, kind:'car', role, controller:'PhysXCar', x, y, z:0, yaw:0, algo, params:{...ALGORITHMS[algo].params}, camMount:'front_center', camType:'Scene', sensors:['GPS','IMU','Radar'], waypoints:[] };
+}
+function makeObs(id, cat, x, y, sx=5, sy=5, sz=11, motion='static') {
+  return { id, category:cat, x, y, z:0, sx, sy, sz, motion, speed:3.0, radius:9.0 };
+}
+
+function createTemplate(tid) {
+  const base = {
+    id: tid, name: TEMPLATES.find(t=>t.id===tid)?.name || '自定义场景',
+    engine: 'AirSim', map: 'Blocks', host: '127.0.0.1', port: 41451, render: 'windowed',
+    weather: { tod: 11, wind: 2.5, rain: 0, fog: 0, clock: 1.0 },
+    comm: { mode: 'target_share', latency: 22, loss: 1.5 },
+    vehicles: [], obstacles: [], relations: []
+  };
+  if (tid === 'blank') return base;
+  if (tid === '1v1') {
+    base.vehicles = [makeDrone('D1','chaser',-20,0,-7), makeDrone('T1','target',20,6,-7)];
+    base.obstacles = [makeObs('O1','building',0,-9,6,6,14,'static')];
+    base.relations = [{ src:'D1', tgt:'T1', kind:'pursuit' }];
+  } else if (tid === '2v2') {
+    base.vehicles = [makeDrone('D1','chaser',-22,-10,-7), makeDrone('D2','chaser',-22,10,-8), makeDrone('T1','target',20,-8,-7), makeDrone('T2','target',22,10,-8)];
+    base.obstacles = [makeObs('O1','building',0,0,6,6,14,'static'), makeObs('O2','platform',4,15,4,4,3,'patrol_rect')];
+    base.relations = [{src:'D1',tgt:'T1',kind:'pursuit'},{src:'D2',tgt:'T2',kind:'pursuit'},{src:'D1',tgt:'D2',kind:'comm'},{src:'D1',tgt:'D2',kind:'perception'}];
+  } else if (tid === '3v2') {
+    base.vehicles = [makeDrone('D1','chaser',-24,-14,-7), makeDrone('D2','chaser',-26,0,-8), makeDrone('D3','chaser',-24,14,-7), makeDrone('T1','target',22,-10,-7), makeDrone('T2','target',24,12,-8)];
+    base.obstacles = [makeObs('O1','building',-2,-6,5,5,13,'static'), makeObs('O2','building',6,8,5,5,13,'static')];
+    base.relations = [{src:'D1',tgt:'T1',kind:'pursuit'},{src:'D2',tgt:'T1',kind:'pursuit'},{src:'D3',tgt:'T2',kind:'pursuit'},{src:'D1',tgt:'D2',kind:'comm'}];
+  } else if (tid === 'urban') {
+    base.map = 'CityEnviron';
+    base.vehicles = [makeDrone('D1','chaser',-26,-12,-9), makeDrone('T1','target',24,14,-9)];
+    base.obstacles = [makeObs('B1','building',-9,-7,7,7,18,'static'),makeObs('B2','building',7,-9,7,7,22,'static'),makeObs('B3','building',-5,11,7,7,16,'static'),makeObs('B4','bridge',13,6,9,4,10,'static'),makeObs('M1','platform',0,2,4,4,3,'waypoints')];
+    base.relations = [{src:'D1',tgt:'T1',kind:'pursuit'}];
+  } else if (tid === 'forest') {
+    base.map = 'LandscapeMountains';
+    base.vehicles = [makeDrone('D1','chaser',-24,0,-6), makeDrone('T1','target',22,4,-6)];
+    base.obstacles = [makeObs('TR1','tree',-10,-8,3,3,11,'static'),makeObs('TR2','tree',-5,7,3,3,12,'static'),makeObs('TR3','tree',2,-3,3.5,3.5,13,'static'),makeObs('TR4','tree',9,9,3,3,11,'static'),makeObs('TR5','tree',14,-7,3,3,12,'static')];
+    base.relations = [{src:'D1',tgt:'T1',kind:'pursuit'}];
+  } else if (tid === 'car_chase') {
+    base.map = 'Neighborhood';
+    base.vehicles = [makeCar('C1','chaser',-22,-4), makeCar('C2','target',18,6)];
+    base.obstacles = [makeObs('BAR1','barrier',-2,2,7,2.5,2.5,'static'), makeObs('F1','fence',8,-10,8,2,3,'static')];
+    base.relations = [{src:'C1',tgt:'C2',kind:'pursuit'}];
+  } else {
+    base.vehicles = [makeDrone('D1','chaser',-20,-12,-8), makeCar('C1','chaser',-20,10), makeCar('T1','target',22,2)];
+    base.obstacles = [makeObs('O1','building',0,-4,6,6,14,'static'), makeObs('O2','barrier',8,11,5,3,3,'spline_curve')];
+    base.relations = [{src:'D1',tgt:'T1',kind:'pursuit'},{src:'C1',tgt:'T1',kind:'pursuit'},{src:'D1',tgt:'C1',kind:'comm'},{src:'D1',tgt:'C1',kind:'perception'}];
+  }
+  return base;
+}
+
+// ===================== 2. APPLICATION STATE =====================
+const state = {
+  scenario: createTemplate('air_ground'),
+  history: [],
+  selectedId: 'D1',
+  activeTab: 'studio',
+  activeVp: '3d',
+  activeInsp: 'props',
+  running: false,
+  sim: null,
+  replays: [],
+  activeReplayIdx: -1,
+  replayPlaying: false,
+  replayFrame: 0,
+  replayTimer: null,
+  batchSummary: null
+};
+
+function pushHistory() {
+  state.history.push(JSON.stringify(state.scenario));
+  if (state.history.length > 40) state.history.shift();
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.add('hidden'), 2400);
+}
+
+// ===================== 3. OFFLINE SANDBOX PHYSICS ENGINE =====================
+function createSim(sc, speedMult=1.0, windOverride=null) {
+  const wind = windOverride === null ? sc.weather.wind : windOverride;
+  const vehs = {};
+  sc.vehicles.forEach(v => {
+    vehs[v.id] = { ...v, vx:0, vy:0, vz:0, speed:0, mode:'auto', wpIdx:0, teleop:{vx:0,vy:0,vz:0}, trail:[[v.x, v.y, v.z]] };
+  });
+  const obs = {};
+  sc.obstacles.forEach(o => {
+    obs[o.id] = { ...o, ox:o.x, oy:o.y };
+  });
+  return { time:0, wind, speedMult, captured:false, capTime:null, minDist:999, vehs, obs, events:[], frames:[], perfHist:[] };
+}
+
+function stepSim(sim, sc, dt=0.05) {
+  const dte = dt * Math.max(0.25, sc.weather.clock);
+  sim.time += dte;
+  const t = sim.time;
+
+  // Dynamic obstacles
+  Object.values(sim.obs).forEach(o => {
+    if (o.motion === 'waypoints') o.x = o.ox + Math.sin(t * o.speed * 0.3) * o.radius;
+    else if (o.motion === 'patrol_rect') {
+      const ph = (t * o.speed * 0.16) % 4;
+      if (ph < 1) { o.x = o.ox + ph*o.radius; o.y = o.oy; }
+      else if (ph < 2) { o.x = o.ox + o.radius; o.y = o.oy + (ph-1)*o.radius; }
+      else if (ph < 3) { o.x = o.ox + (3-ph)*o.radius; o.y = o.oy + o.radius; }
+      else { o.x = o.ox; o.y = o.oy + (4-ph)*o.radius; }
+    } else if (o.motion === 'spline_curve') {
+      o.x = o.ox + Math.cos(t * o.speed * 0.25) * o.radius;
+      o.y = o.oy + Math.sin(t * o.speed * 0.5) * (o.radius * 0.55);
+    } else if (o.motion === 'evade_drone' || o.motion === 'follow_chaser') {
+      const list = Object.values(sim.vehs);
+      if (list.length) {
+        const ref = list[0];
+        const dx = o.motion === 'evade_drone' ? o.x - ref.x : ref.x - o.x;
+        const dy = o.motion === 'evade_drone' ? o.y - ref.y : ref.y - o.y;
+        const d = Math.hypot(dx, dy) + 1e-6;
+        if (d > 4 && d < 22) { o.x += (dx/d)*o.speed*dte; o.y += (dy/d)*o.speed*dte; }
+      }
+    }
+  });
+
+  const pursuit = {};
+  sc.relations.filter(r => r.kind === 'pursuit').forEach(r => { pursuit[r.src] = r.tgt; });
+  const wvx = Math.cos(0.78) * sim.wind * 0.16;
+  const wvy = Math.sin(0.78) * sim.wind * 0.16;
+
+  Object.values(sim.vehs).forEach(v => {
+    if (v.mode === 'teleop') {
+      v.vx = v.teleop.vx; v.vy = v.teleop.vy; v.vz = v.kind === 'car' ? 0 : v.teleop.vz;
+      if (Math.hypot(v.vx, v.vy) > 0.2) v.yaw = Math.atan2(v.vy, v.vx);
+    } else if (v.mode === 'waypoint' && v.waypoints.length) {
+      const wp = v.waypoints[v.wpIdx % v.waypoints.length];
+      const dx = wp[0]-v.x, dy = wp[1]-v.y, dz = (v.kind==='car'?0:wp[2]-v.z);
+      const d = Math.hypot(dx, dy, dz) + 1e-6;
+      if (d < 1.8) v.wpIdx = (v.wpIdx + 1) % v.waypoints.length;
+      const spd = 9.5 * sim.speedMult;
+      v.vx = dx/d*spd; v.vy = dy/d*spd; v.vz = v.kind==='car'?0:dz/d*spd*0.5;
+      v.yaw = Math.atan2(v.vy, v.vx);
+    } else if (pursuit[v.id] && sim.vehs[pursuit[v.id]]) {
+      const tgt = sim.vehs[pursuit[v.id]];
+      const dx = tgt.x - v.x, dy = tgt.y - v.y, dz = v.kind==='car' ? 0 : (tgt.z - v.z);
+      const d = Math.hypot(dx, dy, dz) + 1e-6;
+      const spd = (v.params.max_speed || 12) * sim.speedMult;
+      v.vx = dx/d*spd + (v.kind==='car'?0:wvx);
+      v.vy = dy/d*spd + (v.kind==='car'?0:wvy);
+      v.vz = v.kind==='car' ? 0 : dz/d*Math.min(4, spd*0.35);
+      v.yaw = Math.atan2(v.vy, v.vx);
+    } else if (v.role === 'target') {
+      const chasers = Object.values(sim.vehs).filter(c => c.role === 'chaser');
+      const spd = v.params.cruise_speed || 7.5;
+      let ang = v.yaw + 0.35 * dte;
+      if (chasers.length) {
+        const c = chasers[0];
+        ang = Math.atan2(v.y - c.y, v.x - c.x) + 0.55 * Math.sin(t * 0.65);
+      }
+      v.yaw = ang;
+      v.vx = Math.cos(ang) * spd; v.vy = Math.sin(ang) * spd; v.vz = 0;
+    }
+
+    // Soft obstacle repulsion
+    if (v.mode === 'auto') {
+      Object.values(sim.obs).forEach(o => {
+        const ox = v.x - o.x, oy = v.y - o.y;
+        const od = Math.hypot(ox, oy) + 1e-6;
+        const safe = Math.max(o.sx, o.sy)*0.65 + 2.6;
+        if (od < safe) { v.vx += (ox/od)*(safe-od)*3.2; v.vy += (oy/od)*(safe-od)*3.2; }
+      });
+    }
+
+    v.x += v.vx * dte; v.y += v.vy * dte;
+    v.z = v.kind === 'car' ? 0 : Math.min(-1.2, v.z + v.vz * dte);
+    v.speed = Math.hypot(v.vx, v.vy, v.vz);
+    const last = v.trail[v.trail.length - 1];
+    if (!last || Math.hypot(v.x - last[0], v.y - last[1]) > 0.7) {
+      v.trail.push([+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]);
+      if (v.trail.length > 180) v.trail.shift();
+    }
+  });
+
+  // Capture check
+  Object.entries(pursuit).forEach(([sid, tid]) => {
+    const s = sim.vehs[sid], tg = sim.vehs[tid];
+    if (s && tg) {
+      const d = Math.hypot(s.x - tg.x, s.y - tg.y);
+      if (d < sim.minDist) sim.minDist = d;
+      const capR = s.params.capture_radius || 3.2;
+      if (!sim.captured && d <= capR) {
+        sim.captured = true;
+        sim.capTime = +sim.time.toFixed(2);
+        sim.events.push({ time: sim.capTime, msg: `${sid} 捕获目标 ${tid} (${d.toFixed(2)}m)` });
+      }
+    }
+  });
+
+  const fps = +(58.5 - Object.keys(sim.vehs).length * 0.7 + (Math.random()-0.5)*2.4).toFixed(1);
+  const lat = +(sc.comm.latency + (Math.random()-0.5)*5).toFixed(1);
+  if (sim.frames.length === 0 || sim.time - sim.frames[sim.frames.length-1].time >= 0.09) {
+    sim.frames.push({
+      time: +sim.time.toFixed(2), fps, lat, minDist: +(sim.minDist < 900 ? sim.minDist : 0).toFixed(2),
+      vehs: Object.fromEntries(Object.entries(sim.vehs).map(([k,v]) => [k, {id:v.id,kind:v.kind,role:v.role,x:+v.x.toFixed(2),y:+v.y.toFixed(2),z:+v.z.toFixed(2),yaw:v.yaw,speed:+v.speed.toFixed(2),mode:v.mode}])),
+      obs: Object.fromEntries(Object.entries(sim.obs).map(([k,o]) => [k, {id:o.id,x:+o.x.toFixed(2),y:+o.y.toFixed(2),sx:o.sx,sy:o.sy}]))
+    });
+    sim.perfHist.push({ t: +sim.time.toFixed(1), fps, lat, dist: +(sim.minDist < 900 ? sim.minDist : 0).toFixed(2) });
+    if (sim.perfHist.length > 50) sim.perfHist.shift();
+  }
+}
+
+// ===================== 4. REAL THREE.JS 3D STUDIO VIEWPORT =====================
+let threeCtx = null;
+function initThree() {
+  if (typeof THREE === 'undefined') return;
+  const canvas = document.getElementById('canvas-3d');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x0b0c0e, 1);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x0b0c0e, 0.0085);
+
+  const camera = new THREE.PerspectiveCamera(46, 16/9, 0.5, 400);
+  const amb = new THREE.AmbientLight(0xdbeafe, 0.55);
+  const dir = new THREE.DirectionalLight(0xffffff, 0.95);
+  dir.position.set(35, 55, 25);
+  const rim = new THREE.DirectionalLight(0x3b82f6, 0.35);
+  rim.position.set(-40, 20, -30);
+  scene.add(amb, dir, rim);
+
+  // Studio architectural grid floor
+  const gridMajor = new THREE.GridHelper(120, 24, 0x2a3140, 0x191c24);
+  scene.add(gridMajor);
+
+  const dynamicGroup = new THREE.Group();
+  scene.add(dynamicGroup);
+
+  const orbit = { theta: 0.72, phi: 0.95, radius: 62, dragging: false, lx: 0, ly: 0 };
+  canvas.addEventListener('mousedown', e => { orbit.dragging = true; orbit.lx = e.clientX; orbit.ly = e.clientY; });
+  window.addEventListener('mouseup', () => { orbit.dragging = false; });
+  window.addEventListener('mousemove', e => {
+    if (!orbit.dragging) return;
+    orbit.theta -= (e.clientX - orbit.lx) * 0.006;
+    orbit.phi = Math.max(0.22, Math.min(1.48, orbit.phi - (e.clientY - orbit.ly) * 0.005));
+    orbit.lx = e.clientX; orbit.ly = e.clientY;
+  });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    orbit.radius = Math.max(18, Math.min(130, orbit.radius + e.deltaY * 0.04));
+  }, { passive: false });
+
+  threeCtx = { renderer, scene, camera, dynamicGroup, orbit, dir, amb, meshes: {}, trails: {}, lines: [] };
+  resizeThree();
+  rebuildThreeMeshes();
+}
+
+function resizeThree() {
+  if (!threeCtx) return;
+  const wrap = document.getElementById('vp-3d');
+  const w = wrap.clientWidth || 800, h = wrap.clientHeight || 500;
+  threeCtx.renderer.setSize(w, h, false);
+  threeCtx.camera.aspect = w / h;
+  threeCtx.camera.updateProjectionMatrix();
+}
+
+function rebuildThreeMeshes() {
+  if (!threeCtx) return;
+  const g = threeCtx.dynamicGroup;
+  while (g.children.length) g.remove(g.children[0]);
+  threeCtx.meshes = {};
+  threeCtx.trails = {};
+
+  const sc = state.scenario;
+  // Obstacles
+  sc.obstacles.forEach(o => {
+    const geo = new THREE.BoxGeometry(o.sx, o.sz * 0.7, o.sy);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x262a34, roughness: 0.65, metalness: 0.25 });
+    const mesh = new THREE.Mesh(geo, mat);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x4b5563 }));
+    mesh.add(edges);
+    mesh.position.set(o.x, o.sz * 0.35, o.y);
+    g.add(mesh);
+    threeCtx.meshes[o.id] = mesh;
+  });
+
+  // Vehicles
+  sc.vehicles.forEach(v => {
+    const col = v.role === 'target' ? 0xef4444 : (v.kind === 'car' ? 0x22c55e : 0x3b82f6);
+    const grp = new THREE.Group();
+    if (v.kind === 'car') {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 1.8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.4 }));
+      body.position.y = 0.65;
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 1.4), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.2 }));
+      cab.position.set(-0.2, 1.4, 0);
+      grp.add(body, cab);
+    } else {
+      // Sleek quadrotor frame + 4 rotor discs
+      const core = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 1.1), new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, metalness: 0.5 }));
+      grp.add(core);
+      const armMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
+      const arm1 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.18), armMat); arm1.rotation.y = Math.PI/4;
+      const arm2 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.18), armMat); arm2.rotation.y = -Math.PI/4;
+      grp.add(arm1, arm2);
+      const discGeo = new THREE.CylinderGeometry(0.65, 0.65, 0.05, 16);
+      const discMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45 });
+      [[-1.15,-1.15],[1.15,-1.15],[-1.15,1.15],[1.15,1.15]].forEach(([rx,rz]) => {
+        const d = new THREE.Mesh(discGeo, discMat); d.position.set(rx, 0.22, rz); grp.add(d);
+      });
+    }
+    // Ground drop line
+    const dropGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,-20,0)]);
+    const dropLine = new THREE.Line(dropGeo, new THREE.LineBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.35 }));
+    grp.add(dropLine);
+    grp.userData.dropLine = dropLine;
+
+    grp.position.set(v.x, -v.z, v.y);
+    g.add(grp);
+    threeCtx.meshes[v.id] = grp;
+
+    // Trail line
+    const tMat = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.7 });
+    const tLine = new THREE.Line(new THREE.BufferGeometry(), tMat);
+    g.add(tLine);
+    threeCtx.trails[v.id] = tLine;
+  });
+
+  // Pursuit / comm lines
+  threeCtx.lines = sc.relations.map(r => {
+    const col = r.kind === 'pursuit' ? 0xef4444 : (r.kind === 'comm' ? 0x38bdf8 : 0xa855f7);
+    const line = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.65 }));
+    g.add(line);
+    return { rel: r, line };
+  });
+}
+
+function renderThree() {
+  if (!threeCtx || state.activeTab !== 'studio' || state.activeVp !== '3d') return;
+  const { renderer, scene, camera, orbit, meshes, trails, lines, dir, amb } = threeCtx;
+
+  // Dynamic sky & fog from TimeOfDay & Fog
+  const tod = state.scenario.weather.tod;
+  const daylight = Math.max(0.18, Math.sin(((tod - 5) / 14) * Math.PI));
+  dir.intensity = 0.35 + daylight * 0.85;
+  amb.intensity = 0.3 + daylight * 0.4;
+  scene.fog.density = 0.006 + state.scenario.weather.fog * 0.02;
+
+  const srcVehs = state.sim ? state.sim.vehs : Object.fromEntries(state.scenario.vehicles.map(v => [v.id, v]));
+  const srcObs = state.sim ? state.sim.obs : Object.fromEntries(state.scenario.obstacles.map(o => [o.id, o]));
+
+  Object.values(srcObs).forEach(o => {
+    const m = meshes[o.id];
+    if (m) m.position.set(o.x, o.sz * 0.35, o.y);
+  });
+
+  Object.values(srcVehs).forEach(v => {
+    const m = meshes[v.id];
+    if (m) {
+      const alt = Math.max(0, -v.z);
+      m.position.set(v.x, alt, v.y);
+      m.rotation.y = -(v.yaw || 0);
+      if (m.userData.dropLine) {
+        m.userData.dropLine.geometry.setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,-alt,0)]);
+      }
+    }
+    const tl = trails[v.id];
+    if (tl && v.trail && v.trail.length >= 2) {
+      tl.geometry.setFromPoints(v.trail.map(pt => new THREE.Vector3(pt[0], Math.max(0.2, -pt[2]), pt[1])));
+    }
+  });
+
+  lines.forEach(({ rel, line }) => {
+    const s = srcVehs[rel.src], t = srcVehs[rel.tgt];
+    if (s && t) {
+      line.geometry.setFromPoints([
+        new THREE.Vector3(s.x, Math.max(0.5, -s.z), s.y),
+        new THREE.Vector3(t.x, Math.max(0.5, -t.z), t.y)
+      ]);
+    }
+  });
+
+  camera.position.set(
+    orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta),
+    orbit.radius * Math.cos(orbit.phi),
+    orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta)
+  );
+  camera.lookAt(0, 2, 0);
+  renderer.render(scene, camera);
+}
+
+// ===================== 5. 2D TACTICAL CANVAS & SENSOR VIEWFINDERS =====================
+const map2d = { scale: 9.5, panX: 0, panY: 0, dragId: null };
+function drawTactical2D(canvas, sc, simData) {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.round(rect.width*dpr) || canvas.height !== Math.round(rect.height*dpr)) {
+    canvas.width = Math.round(rect.width*dpr);
+    canvas.height = Math.round(rect.height*dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  const w = rect.width, h = rect.height;
+  ctx.fillStyle = '#0b0c0e';
+  ctx.fillRect(0, 0, w, h);
+
+  const cx = w/2 + map2d.panX, cy = h/2 + map2d.panY, s = map2d.scale;
+  const toS = (x, y) => [cx + x*s, cy + y*s];
+
+  // Grid
+  ctx.strokeStyle = '#181b22'; ctx.lineWidth = 1;
+  const step = 10 * s;
+  for (let x = cx % step; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+  for (let y = cy % step; y < h; y += step) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  ctx.strokeStyle = '#262b36';
+  ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(w,cy); ctx.moveTo(cx,0); ctx.lineTo(cx,h); ctx.stroke();
+
+  const vehs = simData ? simData.vehs : Object.fromEntries(sc.vehicles.map(v => [v.id, v]));
+  const obs = simData ? simData.obs : Object.fromEntries(sc.obstacles.map(o => [o.id, o]));
+
+  // Relations
+  sc.relations.forEach(r => {
+    const a = vehs[r.src], b = vehs[r.tgt];
+    if (!a || !b) return;
+    const [ax,ay] = toS(a.x,a.y), [bx,by] = toS(b.x,b.y);
+    ctx.save();
+    ctx.setLineDash(r.kind === 'pursuit' ? [5,4] : [2,4]);
+    ctx.strokeStyle = r.kind === 'pursuit' ? 'rgba(239,68,68,0.65)' : 'rgba(56,189,248,0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
+    ctx.restore();
+    if (r.kind === 'pursuit') {
+      ctx.beginPath(); ctx.arc(bx, by, (a.params?.capture_radius || 3.2)*s, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(239,68,68,0.08)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(239,68,68,0.35)'; ctx.stroke();
+    }
+  });
+
+  // Obstacles
+  Object.values(obs).forEach(o => {
+    const [ox,oy] = toS(o.x, o.y);
+    const ow = Math.max(14, o.sx*s), oh = Math.max(14, o.sy*s);
+    ctx.fillStyle = 'rgba(148,163,184,0.14)';
+    ctx.strokeStyle = o.id === state.selectedId ? '#eceef2' : '#475569';
+    ctx.lineWidth = o.id === state.selectedId ? 1.8 : 1;
+    ctx.fillRect(ox-ow/2, oy-oh/2, ow, oh);
+    ctx.strokeRect(ox-ow/2, oy-oh/2, ow, oh);
+    ctx.fillStyle = '#94a3b8'; ctx.font = '10px JetBrains Mono'; ctx.textAlign = 'center';
+    ctx.fillText(o.id, ox, oy+3);
+  });
+
+  // Vehicles
+  Object.values(vehs).forEach(v => {
+    const col = v.role === 'target' ? '#ef4444' : (v.kind === 'car' ? '#22c55e' : '#3b82f6');
+    if (v.trail && v.trail.length > 1) {
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      v.trail.forEach((pt, i) => { const [px,py] = toS(pt[0], pt[1]); i ? ctx.lineTo(px,py) : ctx.moveTo(px,py); });
+      ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    const [vx,vy] = toS(v.x, v.y);
+    if (v.id === state.selectedId) {
+      ctx.strokeStyle = '#eceef2'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(vx, vy, 16, 0, Math.PI*2); ctx.stroke();
+    }
+    ctx.save(); ctx.translate(vx, vy); ctx.rotate(v.yaw || 0);
+    ctx.fillStyle = col; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
+    if (v.kind === 'car') {
+      ctx.fillRect(-10, -5.5, 20, 11); ctx.strokeRect(-10, -5.5, 20, 11);
+    } else {
+      ctx.beginPath(); ctx.moveTo(11,0); ctx.lineTo(-7,-6); ctx.lineTo(-4,0); ctx.lineTo(-7,6); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#e2e8f0'; ctx.font = '11px JetBrains Mono'; ctx.textAlign = 'center';
+    ctx.fillText(v.id, vx, vy + 22);
+  });
+  ctx.restore();
+}
+
+function drawSensorWall() {
+  if (state.activeTab !== 'studio' || state.activeVp !== 'sensors') return;
+  const t = state.sim ? state.sim.time : performance.now()*0.001;
+  const configs = [
+    ['sensor-rgb', '#1e293b', '#3b82f6', false],
+    ['sensor-depth', '#18181b', '#94a3b8', false],
+    ['sensor-seg', '#0f172a', '#22c55e', false],
+    ['sensor-lidar', '#0b0e14', '#38bdf8', true]
+  ];
+  configs.forEach(([id, bg, acc, isLidar], idx) => {
+    const c = document.getElementById(id);
+    const r = c.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    c.width = r.width; c.height = r.height;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, r.width, r.height);
+    const cx = r.width/2, cy = r.height/2;
+    if (isLidar) {
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+      [28, 56, 84, 112].forEach(rad => { ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI*2); ctx.stroke(); });
+      const ang = t * 2.4;
+      ctx.strokeStyle = acc; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang)*112, cy + Math.sin(ang)*112); ctx.stroke();
+      ctx.fillStyle = acc;
+      for (let i = 0; i < 36; i++) {
+        const a = i * 0.175 + 0.3;
+        const d = 42 + ((i*19)%55);
+        ctx.fillRect(cx + Math.cos(a)*d, cy + Math.sin(a)*d, 2.2, 2.2);
+      }
+    } else {
+      const hy = cy + Math.sin(t*1.6 + idx)*8;
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(16, hy); ctx.lineTo(r.width-16, hy); ctx.stroke();
+      // Target lock reticle
+      const tx = cx + Math.cos(t*0.9 + idx)*28;
+      ctx.strokeStyle = acc; ctx.lineWidth = 1.4;
+      ctx.strokeRect(tx-22, hy-16, 44, 32);
+      ctx.fillStyle = acc; ctx.font = '10px JetBrains Mono';
+      ctx.fillText(`LOCK ${(12.4 + Math.sin(t)*2).toFixed(1)}m`, tx-22, hy-21);
+    }
+  });
+}
+
+// 2D Drag-and-drop binding
+(function bind2DDrag() {
+  const c = document.getElementById('canvas-2d');
+  c.addEventListener('mousedown', e => {
+    const r = c.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    const cx = r.width/2 + map2d.panX, cy = r.height/2 + map2d.panY;
+    for (const v of state.scenario.vehicles) {
+      if (Math.hypot(cx + v.x*map2d.scale - mx, cy + v.y*map2d.scale - my) < 16) {
+        map2d.dragId = v.id; selectEntity(v.id); return;
+      }
+    }
+    for (const o of state.scenario.obstacles) {
+      if (Math.hypot(cx + o.x*map2d.scale - mx, cy + o.y*map2d.scale - my) < 18) {
+        map2d.dragId = o.id; selectEntity(o.id); return;
+      }
+    }
+  });
+  window.addEventListener('mousemove', e => {
+    if (!map2d.dragId || state.running) return;
+    const r = c.getBoundingClientRect();
+    const wx = +((e.clientX - r.left - r.width/2 - map2d.panX) / map2d.scale).toFixed(1);
+    const wy = +((e.clientY - r.top - r.height/2 - map2d.panY) / map2d.scale).toFixed(1);
+    const ent = findEntity(map2d.dragId);
+    if (ent) { ent.x = wx; ent.y = wy; rebuildThreeMeshes(); renderOutliner(); renderSettings(); }
+  });
+  window.addEventListener('mouseup', () => { map2d.dragId = null; });
+})();
+
+// ===================== 6. CHARTS (Chart.js) =====================
+let chartPerf = null, chartDist = null, chartBatch = null;
+function initCharts() {
+  if (typeof Chart === 'undefined') return;
+  const common = { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { labels: { color: '#8b91a0', boxWidth: 10, font: { size: 11 } } } }, scales: { x: { ticks: { color: '#64748b', maxTicksLimit: 6 }, grid: { color: '#1f2229' } }, y: { ticks: { color: '#64748b' }, grid: { color: '#1f2229' } } } };
+  chartPerf = new Chart(document.getElementById('chart-live-perf'), {
+    type: 'line',
+    data: { labels: [], datasets: [
+      { label: 'FPS', data: [], borderColor: '#22c55e', borderWidth: 1.8, pointRadius: 0, tension: 0.25 },
+      { label: '延迟 (ms)', data: [], borderColor: '#3b82f6', borderWidth: 1.8, pointRadius: 0, tension: 0.25 }
+    ] }, options: common
+  });
+  chartDist = new Chart(document.getElementById('chart-live-dist'), {
+    type: 'line',
+    data: { labels: [], datasets: [
+      { label: '最近距离 (m)', data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.12)', fill: true, borderWidth: 1.8, pointRadius: 0, tension: 0.25 }
+    ] }, options: common
+  });
+  chartBatch = new Chart(document.getElementById('chart-batch'), {
+    type: 'bar',
+    data: { labels: [], datasets: [
+      { label: '捕获耗时 (s)', data: [], backgroundColor: '#3b82f6', borderRadius: 4 },
+      { label: '最近距离 (m)', data: [], backgroundColor: '#64748b', borderRadius: 4 }
+    ] }, options: common
+  });
+}
+
+// ===================== 7. UI RENDERERS =====================
+function findEntity(id) {
+  return state.scenario.vehicles.find(v=>v.id===id) || state.scenario.obstacles.find(o=>o.id===id) || null;
+}
+
+function selectEntity(id) {
+  state.selectedId = id;
+  renderOutliner();
+  renderInspector();
+}
+
+function renderOutliner() {
+  const sc = state.scenario;
+  const el = document.getElementById('outliner-tree');
+  const roleDot = r => r==='target' ? '#ef4444' : (r==='chaser' ? '#3b82f6' : '#22c55e');
+  let html = `<div class="text-[10.5px] font-semibold uppercase tracking-wider text-[#64748b] px-1.5">载具 (${sc.vehicles.length})</div><div class="space-y-0.5">`;
+  sc.vehicles.forEach(v => {
+    const sel = v.id === state.selectedId ? 'bg-[#22252c] text-white' : 'text-[#b8beca] hover:bg-[#191b1f]';
+    html += `<div class="flex items-center justify-between px-2 py-1.5 rounded cursor-pointer ${sel}" data-sel="${v.id}">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2 h-2 rounded-full shrink-0" style="background:${roleDot(v.role)}"></span>
+        <span class="font-medium mono">${v.id}</span>
+        <span class="text-[11px] text-[#64748b] truncate">${v.kind==='car'?'车辆':'无人机'} · ${v.controller}</span>
+      </div>
+      <button class="text-[#64748b] hover:text-[#ef4444] px-1" data-del="${v.id}" title="删除">×</button>
+    </div>`;
+  });
+  html += `</div><div class="text-[10.5px] font-semibold uppercase tracking-wider text-[#64748b] px-1.5 pt-2">障碍物 (${sc.obstacles.length})</div><div class="space-y-0.5">`;
+  sc.obstacles.forEach(o => {
+    const sel = o.id === state.selectedId ? 'bg-[#22252c] text-white' : 'text-[#b8beca] hover:bg-[#191b1f]';
+    html += `<div class="flex items-center justify-between px-2 py-1.5 rounded cursor-pointer ${sel}" data-sel="${o.id}">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2 h-2 rounded-[2px] bg-[#94a3b8] shrink-0"></span>
+        <span class="font-medium mono">${o.id}</span>
+        <span class="text-[11px] text-[#64748b] truncate">${o.category} · ${o.motion}</span>
+      </div>
+      <button class="text-[#64748b] hover:text-[#ef4444] px-1" data-del="${o.id}" title="删除">×</button>
+    </div>`;
+  });
+  html += '</div>';
+  el.innerHTML = html;
+  el.querySelectorAll('[data-sel]').forEach(row => row.addEventListener('click', () => selectEntity(row.dataset.sel)));
+  el.querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', e => {
+    e.stopPropagation();
+    pushHistory();
+    const id = btn.dataset.del;
+    sc.vehicles = sc.vehicles.filter(v => v.id !== id);
+    sc.obstacles = sc.obstacles.filter(o => o.id !== id);
+    sc.relations = sc.relations.filter(r => r.src !== id && r.tgt !== id);
+    if (state.selectedId === id) state.selectedId = sc.vehicles[0]?.id || sc.obstacles[0]?.id || '';
+    syncAll();
+  }));
+
+  // Relations list
+  const rl = document.getElementById('relations-list');
+  const kMap = { pursuit: '追逐', comm: '通信', perception: '感知共享' };
+  rl.innerHTML = sc.relations.map((r, i) => `
+    <div class="flex items-center justify-between px-2 py-1 rounded bg-[#16181d] border border-[#22252c]">
+      <span class="mono text-[#cbd5e1]">${r.src} → ${r.tgt} <span class="text-[#64748b]">${kMap[r.kind]||r.kind}</span></span>
+      <button class="text-[#64748b] hover:text-[#ef4444]" data-del-rel="${i}">×</button>
+    </div>`).join('') || '<div class="text-[#64748b] px-1">暂无连线</div>';
+  rl.querySelectorAll('[data-del-rel]').forEach(b => b.addEventListener('click', () => {
+    pushHistory(); sc.relations.splice(+b.dataset.delRel, 1); syncAll();
+  }));
+}
+
+function renderInspector() {
+  const el = document.getElementById('insp-props');
+  const ent = findEntity(state.selectedId);
+  if (!ent) { el.innerHTML = '<div class="text-[#64748b] p-2">请在左侧场景大纲中选择载具或障碍物。</div>'; return; }
+
+  if (ent.kind) {
+    const ctrls = ent.kind === 'car' ? ['PhysXCar','OffRoadCar','TrackedVehicle'] : ['SimpleFlight','PX4','ArduCopter'];
+    el.innerHTML = `
+      <div class="flex items-center justify-between border-b border-[#262930] pb-2">
+        <span class="font-semibold mono text-[13px]">${ent.id} · ${ent.kind==='car'?'地面车辆':'多旋翼无人机'}</span>
+        <span class="text-[11px] text-[#8b91a0]">${ent.role}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="block text-[11px] text-[#8b91a0] mb-1">任务角色</label>
+          <select id="p-role" class="studio-input w-full"><option value="chaser" ${ent.role==='chaser'?'selected':''}>追逐者</option><option value="target" ${ent.role==='target'?'selected':''}>目标</option><option value="ally" ${ent.role==='ally'?'selected':''}>友机</option></select>
+        </div>
+        <div><label class="block text-[11px] text-[#8b91a0] mb-1">飞控 / 底盘</label>
+          <select id="p-ctrl" class="studio-input w-full">${ctrls.map(c=>`<option ${ent.controller===c?'selected':''}>${c}</option>`).join('')}</select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-[11px] text-[#8b91a0] mb-1">初始位置 (NED 坐标 m)</label>
+        <div class="grid grid-cols-3 gap-1.5">
+          <input id="p-x" type="number" step="1" value="${ent.x}" class="studio-input mono" />
+          <input id="p-y" type="number" step="1" value="${ent.y}" class="studio-input mono" />
+          <input id="p-z" type="number" step="1" value="${ent.z}" class="studio-input mono" />
+        </div>
+      </div>
+      <div class="border-t border-[#262930] pt-3 space-y-2">
+        <div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0]">控制算法插件</span><div class="flex items-center gap-2"><button id="btn-new-plugin" class="text-[11px] text-[#22c55e] hover:underline">+ 新建插件</button><button id="btn-view-code" class="text-[11px] text-[#3b82f6] hover:underline">查看代码</button></div></div>
+        <select id="p-algo" class="studio-input w-full">${Object.entries(ALGORITHMS).map(([k,a])=>`<option value="${k}" ${ent.algo===k?'selected':''}>${a.name}</option>`).join('')}</select>
+        <div class="grid grid-cols-2 gap-1.5">${Object.entries(ent.params).map(([k,val])=>`
+          <div><label class="block text-[10.5px] text-[#64748b] mono">${k}</label><input data-ap="${k}" type="number" step="0.5" value="${val}" class="studio-input w-full mono" /></div>`).join('')}
+        </div>
+      </div>
+      <div class="border-t border-[#262930] pt-3 space-y-2">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0]">机载相机 (10 画面 · 5 机位)</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <select id="p-cmount" class="studio-input">${CAMERA_MOUNTS.map(([k,l])=>`<option value="${k}" ${ent.camMount===k?'selected':''}>${l}</option>`).join('')}</select>
+          <select id="p-ctype" class="studio-input">${CAMERA_TYPES.map(([k,l])=>`<option value="${k}" ${ent.camType===k?'selected':''}>${l}</option>`).join('')}</select>
+        </div>
+      </div>
+      <div class="border-t border-[#262930] pt-3 space-y-2">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8b91a0]">传感器装配 (9 类)</div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11.5px]">${SENSOR_TYPES.map(([k,l])=>`
+          <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" data-sen="${k}" ${ent.sensors.includes(k)?'checked':''} class="accent-[#3b82f6]" /><span>${l}</span></label>`).join('')}
+        </div>
+      </div>`;
+    el.querySelector('#p-role').onchange = e => { pushHistory(); ent.role = e.target.value; syncAll(); };
+    el.querySelector('#p-ctrl').onchange = e => { pushHistory(); ent.controller = e.target.value; syncAll(); };
+    ['x','y','z'].forEach(ax => { el.querySelector(`#p-${ax}`).onchange = e => { pushHistory(); ent[ax] = +e.target.value; syncAll(); }; });
+    el.querySelector('#p-algo').onchange = e => { pushHistory(); ent.algo = e.target.value; ent.params = {...ALGORITHMS[ent.algo].params}; syncAll(); };
+    el.querySelectorAll('[data-ap]').forEach(inp => inp.onchange = e => { ent.params[inp.dataset.ap] = +e.target.value; renderSettings(); });
+    el.querySelector('#p-cmount').onchange = e => { ent.camMount = e.target.value; renderSettings(); };
+    el.querySelector('#p-ctype').onchange = e => { ent.camType = e.target.value; renderSettings(); };
+    el.querySelectorAll('[data-sen]').forEach(chk => chk.onchange = () => {
+      const k = chk.dataset.sen;
+      if (chk.checked && !ent.sensors.includes(k)) ent.sensors.push(k);
+      else if (!chk.checked) ent.sensors = ent.sensors.filter(s => s !== k);
+      renderSettings();
+    });
+    el.querySelector('#btn-view-code').onclick = () => {
+      const a = ALGORITHMS[ent.algo];
+      openModal(`算法源码 · ${a.name}`, `<pre class="mono text-[12px] bg-[#0b0c0e] p-4 rounded border border-[#262930] overflow-x-auto text-[#cbd5e1]">${a.code}</pre>`);
+    };
+  } else {
+    el.innerHTML = `
+      <div class="font-semibold mono text-[13px] border-b border-[#262930] pb-2">${ent.id} · 障碍物</div>
+      <div class="space-y-2.5">
+        <div><label class="block text-[11px] text-[#8b91a0] mb-1">动态运动模式 (6 种)</label>
+          <select id="o-mot" class="studio-input w-full">${OBSTACLE_MOTIONS.map(([k,l])=>`<option value="${k}" ${ent.motion===k?'selected':''}>${l}</option>`).join('')}</select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[11px] text-[#8b91a0] mb-1">位置 X</label><input id="o-x" type="number" value="${ent.x}" class="studio-input w-full mono" /></div>
+          <div><label class="block text-[11px] text-[#8b91a0] mb-1">位置 Y</label><input id="o-y" type="number" value="${ent.y}" class="studio-input w-full mono" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[11px] text-[#8b91a0] mb-1">移动速度 (m/s)</label><input id="o-spd" type="number" step="0.5" value="${ent.speed}" class="studio-input w-full mono" /></div>
+          <div><label class="block text-[11px] text-[#8b91a0] mb-1">巡逻半径 (m)</label><input id="o-rad" type="number" step="1" value="${ent.radius}" class="studio-input w-full mono" /></div>
+        </div>
+      </div>`;
+    el.querySelector('#o-mot').onchange = e => { pushHistory(); ent.motion = e.target.value; syncAll(); };
+    el.querySelector('#o-x').onchange = e => { pushHistory(); ent.x = +e.target.value; syncAll(); };
+    el.querySelector('#o-y').onchange = e => { pushHistory(); ent.y = +e.target.value; syncAll(); };
+    el.querySelector('#o-spd').onchange = e => { ent.speed = +e.target.value; };
+    el.querySelector('#o-rad').onchange = e => { ent.radius = +e.target.value; };
+  }
+}
+
+function generateSettingsJson() {
+  const sc = state.scenario;
+  const vehs = {};
+  sc.vehicles.forEach(v => {
+    vehs[v.id] = {
+      VehicleType: v.controller, X: v.x, Y: v.y, Z: v.z, Yaw: v.yaw,
+      Cameras: { [v.camMount]: { CaptureSettings: [{ ImageType: CAMERA_TYPES.findIndex(c=>c[0]===v.camType), Width: 640, Height: 480, FOV_Degrees: 90 }] } },
+      Sensors: Object.fromEntries(v.sensors.map(s => [s, { Enabled: true }]))
+    };
+  });
+  return JSON.stringify({
+    SettingsVersion: sc.engine === 'Project AirSim' ? 2.0 : 1.2,
+    Engine: sc.engine,
+    SimMode: sc.vehicles.length && sc.vehicles.every(v=>v.kind==='car') ? 'Car' : 'Multirotor',
+    ClockSpeed: sc.weather.clock,
+    LocalHostIp: sc.host,
+    ApiServerPort: +sc.port,
+    RpcEnabled: true,
+    TimeOfDay: { Enabled: true, StartDateTime: `2026-06-15 ${String(sc.weather.tod).padStart(2,'0')}:00:00` },
+    Vehicles: vehs
+  }, null, 2);
+}
+
+function renderSettings() {
+  document.getElementById('settings-code').textContent = generateSettingsJson();
+  const sc = state.scenario;
+  const dc = sc.vehicles.filter(v=>v.kind==='drone').length;
+  const cc = sc.vehicles.filter(v=>v.kind==='car').length;
+  document.getElementById('foot-summary').textContent = `${sc.engine} · 无人机 ${dc} · 车辆 ${cc} · 障碍 ${sc.obstacles.length} · 关系 ${sc.relations.length}`;
+  const valEl = document.getElementById('foot-val');
+  if (!sc.vehicles.length) { valEl.textContent = '提示：尚未添加载具'; valEl.className = 'text-[#f59e0b] cursor-pointer'; }
+  else if (!sc.relations.some(r=>r.kind==='pursuit')) { valEl.textContent = '提示：尚未配置追逐关系'; valEl.className = 'text-[#f59e0b] cursor-pointer'; }
+  else { valEl.textContent = '校验通过'; valEl.className = 'text-[#22c55e] cursor-pointer'; }
+}
+
+function syncAll() {
+  const sc = state.scenario;
+  const sel = document.getElementById('scenario-select');
+  sel.innerHTML = TEMPLATES.map(t => `<option value="${t.id}" ${sc.id===t.id?'selected':''}>${t.name}</option>`).join('');
+
+  const tSel = document.getElementById('teleop-target');
+  tSel.innerHTML = sc.vehicles.map(v => `<option value="${v.id}">${v.id} (${v.kind==='car'?'车辆':'无人机'})</option>`).join('');
+
+  document.getElementById('hud-wind').textContent = `WIND ${sc.weather.wind.toFixed(1)}m/s`;
+  document.getElementById('eng-map').value = sc.map;
+  document.getElementById('eng-host').value = sc.host;
+  document.getElementById('eng-port').value = sc.port;
+
+  renderOutliner();
+  renderInspector();
+  renderSettings();
+  rebuildThreeMeshes();
+}
+
+// ===================== 8. MODALS & FILE DOWNLOADS =====================
+function openModal(title, bodyHtml) {
+  const bd = document.getElementById('modal-backdrop');
+  const box = document.getElementById('modal-box');
+  box.innerHTML = `
+    <div class="h-11 px-4 border-b border-[#262930] flex items-center justify-between">
+      <span class="font-semibold text-[13.5px]">${title}</span>
+      <button id="modal-close" class="text-[#8b91a0] hover:text-white text-lg leading-none">×</button>
+    </div>
+    <div class="p-4 max-h-[70vh] overflow-y-auto">${bodyHtml}</div>`;
+  bd.classList.remove('hidden');
+  box.querySelector('#modal-close').onclick = closeModal;
+}
+function closeModal() { document.getElementById('modal-backdrop').classList.add('hidden'); }
+document.getElementById('modal-backdrop').addEventListener('click', e => { if (e.target.id === 'modal-backdrop') closeModal(); });
+
+function downloadText(filename, content, mime='application/json') {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 500);
+}
+
+// ===================== 9. BATCH SWEEP & REPLAY =====================
+function runBatch() {
+  const runs = Math.max(1, Math.min(24, +document.getElementById('batch-runs').value || 6));
+  const dur = Math.max(5, Math.min(40, +document.getElementById('batch-dur').value || 14));
+  const maxW = Math.max(0, +document.getElementById('batch-wind').value || 6);
+  const records = [];
+
+  for (let i = 0; i < runs; i++) {
+    const f = runs > 1 ? i / (runs - 1) : 0;
+    const sm = +(0.85 + f * 0.45).toFixed(2);
+    const ws = +(f * maxW).toFixed(1);
+    const sim = createSim(state.scenario, sm, ws);
+    for (let s = 0; s < dur * 10; s++) {
+      stepSim(sim, state.scenario, 0.1);
+      if (sim.captured) break;
+    }
+    const repIdx = state.replays.length;
+    state.replays.unshift({
+      name: `批量 #${i+1} (${sm}x / 风${ws})`,
+      scenario: JSON.parse(JSON.stringify(state.scenario)),
+      duration: +sim.time.toFixed(2),
+      frames: sim.frames,
+      events: sim.events
+    });
+    records.push({ idx: i+1, sm, ws, captured: sim.captured, capTime: sim.capTime, minDist: +(sim.minDist<900?sim.minDist:0).toFixed(2), repIdx: 0 });
+  }
+  // Fix replay indices after unshift
+  records.forEach((r, idx) => { r.repIdx = runs - 1 - idx; });
+
+  const caps = records.filter(r => r.captured);
+  const rate = (caps.length / runs * 100).toFixed(1);
+  const avgT = caps.length ? (caps.reduce((a,b)=>a+b.capTime, 0)/caps.length).toFixed(2) + ' s' : '--';
+  const avgD = (records.reduce((a,b)=>a+b.minDist, 0)/runs).toFixed(2) + ' m';
+  document.getElementById('kpi-rate').textContent = rate + '%';
+  document.getElementById('kpi-time').textContent = avgT;
+  document.getElementById('kpi-dist').textContent = avgD;
+  document.getElementById('kpi-done').textContent = String(runs);
+
+  const tb = document.getElementById('batch-tbody');
+  tb.innerHTML = records.map(r => `
+    <tr class="hover:bg-[#16181d]">
+      <td class="py-2 px-4">#${String(r.idx).padStart(2,'0')}</td>
+      <td class="py-2 px-3">${r.sm.toFixed(2)}x</td>
+      <td class="py-2 px-3">${r.ws} m/s</td>
+      <td class="py-2 px-3"><span class="${r.captured?'text-[#22c55e]':'text-[#f59e0b]'}">${r.captured?'● 捕获成功':'● 超时'}</span></td>
+      <td class="py-2 px-3">${r.capTime ?? '-'}</td>
+      <td class="py-2 px-3">${r.minDist}</td>
+      <td class="py-2 px-3"><button class="text-[#3b82f6] hover:underline font-sans" data-open-rep="${r.repIdx}">回放</button></td>
+    </tr>`).join('');
+  tb.querySelectorAll('[data-open-rep]').forEach(b => b.onclick = () => {
+    switchTab('replay'); loadReplay(+b.dataset.openRep);
+  });
+
+  state.batchSummary = records;
+  if (chartBatch) {
+    chartBatch.data.labels = records.map(r => `#${r.idx}`);
+    chartBatch.data.datasets[0].data = records.map(r => r.capTime || dur);
+    chartBatch.data.datasets[1].data = records.map(r => r.minDist);
+    chartBatch.update();
+  }
+  renderReplayLibrary();
+  showToast(`批量评测完成：${runs} 轮，捕获率 ${rate}%`);
+}
+
+function renderReplayLibrary() {
+  document.getElementById('replay-count').textContent = String(state.replays.length);
+  const el = document.getElementById('replay-lib');
+  el.innerHTML = state.replays.map((r, i) => `
+    <div class="px-3 py-2.5 cursor-pointer hover:bg-[#191b1f] ${i===state.activeReplayIdx?'bg-[#22252c] text-white':'text-[#94a3b8]'}" data-ridx="${i}">
+      <div class="font-medium text-[12px] truncate">${r.name}</div>
+      <div class="mono text-[10.5px] text-[#64748b] mt-0.5">${r.duration}s · ${r.frames.length} 帧 · ${r.events.length} 事件</div>
+    </div>`).join('') || '<div class="p-3 text-[#64748b] text-[12px]">运行一次离线演练或批量评测后，回放将自动出现在这里。</div>';
+  el.querySelectorAll('[data-ridx]').forEach(d => d.onclick = () => loadReplay(+d.dataset.ridx));
+}
+
+function loadReplay(idx) {
+  const rep = state.replays[idx];
+  if (!rep) return;
+  state.activeReplayIdx = idx;
+  state.replayFrame = 0;
+  state.replayPlaying = false;
+  clearInterval(state.replayTimer);
+  document.getElementById('rep-scrub').max = Math.max(0, rep.frames.length - 1);
+  document.getElementById('rep-scrub').value = 0;
+  document.getElementById('replay-hud').textContent = `${rep.name} · 总时长 ${rep.duration}s`;
+  const ev = document.getElementById('replay-events');
+  ev.innerHTML = rep.events.map(e => `<div class="p-2 rounded bg-[#191b1f] border border-[#262930] cursor-pointer hover:border-[#3b82f6]" data-et="${e.time}"><span class="mono text-[#3b82f6]">[${e.time}s]</span> ${e.msg}</div>`).join('') || '<div class="text-[#64748b] p-2">本次记录无特殊捕获/碰撞事件</div>';
+  ev.querySelectorAll('[data-et]').forEach(d => d.onclick = () => {
+    const tt = +d.dataset.et;
+    const fi = rep.frames.findIndex(fr => fr.time >= tt);
+    if (fi >= 0) { state.replayFrame = fi; document.getElementById('rep-scrub').value = fi; drawReplayFrame(); }
+  });
+  renderReplayLibrary();
+  drawReplayFrame();
+}
+
+function drawReplayFrame() {
+  const rep = state.replays[state.activeReplayIdx];
+  if (!rep || !rep.frames.length) return;
+  const fr = rep.frames[Math.min(state.replayFrame, rep.frames.length - 1)];
+  document.getElementById('rep-time').textContent = `${fr.time.toFixed(1)}s / ${rep.duration.toFixed(1)}s`;
+  drawTactical2D(document.getElementById('canvas-replay'), rep.scenario, fr);
+}
+
+// ===================== 10. ANIMATION LOOP & INTERACTIONS =====================
+function toggleDryRun() {
+  state.running = !state.running;
+  const btn = document.getElementById('btn-dryrun');
+  const lbl = document.getElementById('dryrun-label');
+  const vpPlay = document.getElementById('btn-vp-play');
+  if (state.running) {
+    if (!state.sim) state.sim = createSim(state.scenario);
+    btn.classList.add('border-[#f59e0b]', 'text-[#f59e0b]');
+    lbl.textContent = '停止演练';
+    vpPlay.querySelector('span').textContent = '暂停';
+    document.getElementById('hud-dot').className = 'w-2 h-2 rounded-full bg-[#22c55e]';
+    document.getElementById('hud-state').textContent = '演练中';
+  } else {
+    btn.classList.remove('border-[#f59e0b]', 'text-[#f59e0b]');
+    lbl.textContent = '离线演练';
+    vpPlay.querySelector('span').textContent = '运行';
+    document.getElementById('hud-dot').className = 'w-2 h-2 rounded-full bg-[#64748b]';
+    document.getElementById('hud-state').textContent = '已暂停';
+  }
+}
+
+let lastFrame = performance.now();
+function mainLoop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  if (state.running && state.sim) {
+    stepSim(state.sim, state.scenario, dt);
+    document.getElementById('hud-time').textContent = `T ${state.sim.time.toFixed(1)}s`;
+    document.getElementById('hud-dist').textContent = `MIN ${state.sim.minDist < 900 ? state.sim.minDist.toFixed(1) : '--'}m`;
+    if (state.sim.captured) {
+      document.getElementById('hud-state').textContent = `已捕获 (${state.sim.capTime}s)`;
+    }
+    if (state.activeVp === 'telemetry') {
+      const h = state.sim.perfHist;
+      if (chartPerf && h.length) {
+        chartPerf.data.labels = h.map(x=>x.t+'s');
+        chartPerf.data.datasets[0].data = h.map(x=>x.fps);
+        chartPerf.data.datasets[1].data = h.map(x=>x.lat);
+        chartPerf.update();
+      }
+      if (chartDist && h.length) {
+        chartDist.data.labels = h.map(x=>x.t+'s');
+        chartDist.data.datasets[0].data = h.map(x=>x.dist);
+        chartDist.update();
+      }
+      document.getElementById('live-telem-tbody').innerHTML = Object.values(state.sim.vehs).map(v => `
+        <tr><td class="py-2 px-3">${v.id}</td><td class="py-2 px-3">${v.kind==='car'?'车辆':'无人机'}</td><td class="py-2 px-3">${v.role}</td><td class="py-2 px-3">${v.x.toFixed(1)}, ${v.y.toFixed(1)}, ${v.z.toFixed(1)}</td><td class="py-2 px-3">${v.speed.toFixed(1)}</td><td class="py-2 px-3 text-[#3b82f6]">${v.mode.toUpperCase()}</td></tr>`).join('');
+    }
+  }
+
+  renderThree();
+  if (state.activeTab === 'studio' && state.activeVp === '2d') {
+    drawTactical2D(document.getElementById('canvas-2d'), state.scenario, state.sim);
+  }
+  drawSensorWall();
+  requestAnimationFrame(mainLoop);
+}
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll('#main-tabs .nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  ['studio','engine','batch','replay','docs'].forEach(v => document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tab));
+  if (tab === 'studio') setTimeout(resizeThree, 20);
+  if (tab === 'replay') setTimeout(drawReplayFrame, 20);
+}
+
+// Wire all controls
+document.querySelectorAll('#main-tabs .nav-tab').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+document.querySelectorAll('[data-vp]').forEach(b => b.onclick = () => {
+  state.activeVp = b.dataset.vp;
+  document.querySelectorAll('[data-vp]').forEach(x => x.classList.toggle('active', x === b));
+  ['3d','2d','sensors','telemetry'].forEach(k => document.getElementById(`vp-${k}`).classList.toggle('hidden', k !== state.activeVp));
+  if (state.activeVp === '3d') setTimeout(resizeThree, 20);
+});
+document.querySelectorAll('[data-insp]').forEach(b => b.onclick = () => {
+  state.activeInsp = b.dataset.insp;
+  document.querySelectorAll('[data-insp]').forEach(x => x.classList.toggle('active', x === b));
+  ['props','teleop','env'].forEach(k => document.getElementById(`insp-${k}`).classList.toggle('hidden', k !== state.activeInsp));
+});
+
+document.getElementById('scenario-select').onchange = e => {
+  pushHistory();
+  state.running = false; state.sim = null;
+  state.scenario = createTemplate(e.target.value);
+  state.selectedId = state.scenario.vehicles[0]?.id || '';
+  syncAll();
+  showToast(`已载入场景模板：${state.scenario.name}`);
+};
+
+document.getElementById('btn-dryrun').onclick = toggleDryRun;
+document.getElementById('btn-vp-play').onclick = toggleDryRun;
+document.getElementById('btn-vp-reset').onclick = () => { state.sim = createSim(state.scenario); rebuildThreeMeshes(); showToast('已重置仿真状态'); };
+
+document.getElementById('btn-add-drone').onclick = () => {
+  pushHistory();
+  const n = state.scenario.vehicles.filter(v=>v.kind==='drone').length + 1;
+  const v = makeDrone(`D${n}`, 'chaser', -18 + n*6, -8, -7);
+  state.scenario.vehicles.push(v); state.selectedId = v.id; state.sim = null; syncAll();
+};
+document.getElementById('btn-add-car').onclick = () => {
+  pushHistory();
+  const n = state.scenario.vehicles.filter(v=>v.kind==='car').length + 1;
+  const v = makeCar(`C${n}`, 'chaser', -16 + n*6, 10);
+  state.scenario.vehicles.push(v); state.selectedId = v.id; state.sim = null; syncAll();
+};
+document.getElementById('btn-add-obs').onclick = () => {
+  pushHistory();
+  const n = state.scenario.obstacles.length + 1;
+  const o = makeObs(`O${n}`, 'building', 2 + n*4, -6 + (n%3)*6);
+  state.scenario.obstacles.push(o); state.selectedId = o.id; state.sim = null; syncAll();
+};
+document.getElementById('btn-undo').onclick = () => {
+  if (!state.history.length) return showToast('没有可撤销的历史记录');
+  state.scenario = JSON.parse(state.history.pop()); state.sim = null; syncAll(); showToast('已撤销上一步');
+};
+
+document.getElementById('btn-add-rel-open').onclick = () => {
+  const vids = state.scenario.vehicles.map(v=>v.id);
+  if (vids.length < 2) return showToast('请至少添加 2 台载具后再建立关系');
+  openModal('添加任务关系连线', `
+    <div class="grid grid-cols-3 gap-2 mb-4">
+      <select id="m-rsrc" class="studio-input">${vids.map(v=>`<option>${v}</option>`).join('')}</select>
+      <select id="m-rkind" class="studio-input"><option value="pursuit">追逐拦截</option><option value="comm">通信链路</option><option value="perception">感知共享</option></select>
+      <select id="m-rtgt" class="studio-input">${vids.map((v,i)=>`<option ${i===1?'selected':''}>${v}</option>`).join('')}</select>
+    </div>
+    <div class="flex justify-end"><button id="m-rok" class="studio-btn studio-btn-primary">确认添加</button></div>`);
+  document.getElementById('m-rok').onclick = () => {
+    const s = document.getElementById('m-rsrc').value, t = document.getElementById('m-rtgt').value, k = document.getElementById('m-rkind').value;
+    if (s === t) return showToast('源载具与目标载具不能相同');
+    pushHistory(); state.scenario.relations.push({ src:s, tgt:t, kind:k }); closeModal(); syncAll();
+  };
+};
+
+document.getElementById('btn-wizard').onclick = () => {
+  openModal('分步建场向导', `
+    <div class="space-y-3 text-[12.5px]">
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="block text-[11px] text-[#8b91a0] mb-1">追逐无人机数</label><input id="w-d" type="number" value="2" min="0" max="6" class="studio-input w-full mono" /></div>
+        <div><label class="block text-[11px] text-[#8b91a0] mb-1">追逐车辆数</label><input id="w-c" type="number" value="1" min="0" max="4" class="studio-input w-full mono" /></div>
+        <div><label class="block text-[11px] text-[#8b91a0] mb-1">机动目标数</label><input id="w-t" type="number" value="1" min="1" max="4" class="studio-input w-full mono" /></div>
+        <div><label class="block text-[11px] text-[#8b91a0] mb-1">障碍物数</label><input id="w-o" type="number" value="3" min="0" max="10" class="studio-input w-full mono" /></div>
+      </div>
+      <div class="flex justify-end pt-2"><button id="w-go" class="studio-btn studio-btn-primary">生成并载入</button></div>
+    </div>`);
+  document.getElementById('w-go').onclick = () => {
+    pushHistory();
+    const sc = createTemplate('blank'); sc.name = '向导定制任务';
+    const nd = +document.getElementById('w-d').value, nc = +document.getElementById('w-c').value, nt = +document.getElementById('w-t').value, no = +document.getElementById('w-o').value;
+    for (let i=0;i<nd;i++) sc.vehicles.push(makeDrone(`D${i+1}`,'chaser',-22,(i-0.5)*10,-7));
+    for (let i=0;i<nc;i++) sc.vehicles.push(makeCar(`C${i+1}`,'chaser',-18,12+i*7));
+    for (let i=0;i<nt;i++) sc.vehicles.push(makeDrone(`T${i+1}`,'target',22,(i-0.5)*11,-7));
+    const tgts = sc.vehicles.filter(v=>v.role==='target');
+    sc.vehicles.filter(v=>v.role==='chaser').forEach((c,i)=> sc.relations.push({src:c.id, tgt:tgts[i%tgts.length].id, kind:'pursuit'}));
+    for (let i=0;i<no;i++) sc.obstacles.push(makeObs(`O${i+1}`, i%2?'platform':'building', -4+i*6, -8+(i%3)*8, 5, 5, 11, i%2?'patrol_rect':'static'));
+    state.scenario = sc; state.selectedId = sc.vehicles[0]?.id || ''; state.sim = null; closeModal(); syncAll(); showToast('已生成定制场景');
+  };
+};
+
+// Teleop sliders & buttons
+function applyTeleop(vx, vy, vz) {
+  if (!state.sim) state.sim = createSim(state.scenario);
+  const vid = document.getElementById('teleop-target').value;
+  const v = state.sim.vehs[vid];
+  if (!v) return;
+  v.mode = 'teleop'; v.teleop = { vx, vy, vz };
+  document.getElementById('teleop-mode-tag').textContent = 'TELEOP';
+  if (!state.running) toggleDryRun();
+}
+['vx','vy','vz'].forEach(k => {
+  document.getElementById(`sl-${k}`).oninput = () => {
+    const vx = +document.getElementById('sl-vx').value, vy = +document.getElementById('sl-vy').value, vz = +document.getElementById('sl-vz').value;
+    document.getElementById('val-vx').textContent = vx.toFixed(1);
+    document.getElementById('val-vy').textContent = vy.toFixed(1);
+    document.getElementById('val-vz').textContent = vz.toFixed(1);
+    applyTeleop(vx, vy, vz);
+  };
+});
+document.getElementById('btn-teleop-fwd').onclick = () => { document.getElementById('sl-vx').value = 9; document.getElementById('sl-vx').oninput(); };
+document.getElementById('btn-teleop-stop').onclick = () => { ['vx','vy','vz'].forEach(k=>document.getElementById(`sl-${k}`).value=0); document.getElementById('sl-vx').oninput(); };
+function restoreAuto() {
+  if (state.sim) Object.values(state.sim.vehs).forEach(v => v.mode = 'auto');
+  document.getElementById('teleop-mode-tag').textContent = 'AUTO';
+  showToast('已恢复自动追逐模式');
+}
+document.getElementById('btn-vp-auto').onclick = restoreAuto;
+
+function assignRectPatrol() {
+  if (!state.sim) state.sim = createSim(state.scenario);
+  const vid = document.getElementById('teleop-target').value || state.scenario.vehicles[0]?.id;
+  const v = state.sim.vehs[vid];
+  if (!v) return;
+  v.waypoints = [[-16,-12,-7],[16,-12,-7],[16,12,-7],[-16,12,-7]];
+  v.mode = 'waypoint'; v.wpIdx = 0;
+  document.getElementById('wp-list').innerHTML = v.waypoints.map((p,i)=>`<div>WP-${i+1} (${p[0]}, ${p[1]}, ${p[2]})</div>`).join('');
+  document.getElementById('teleop-mode-tag').textContent = 'WAYPOINT';
+  if (!state.running) toggleDryRun();
+  showToast(`${vid} 已启动矩形航点巡逻`);
+}
+document.getElementById('btn-wp-rect').onclick = assignRectPatrol;
+document.getElementById('btn-vp-patrol').onclick = assignRectPatrol;
+document.getElementById('btn-wp-add').onclick = () => {
+  if (!state.sim) state.sim = createSim(state.scenario);
+  const vid = document.getElementById('teleop-target').value;
+  const v = state.sim.vehs[vid]; if (!v) return;
+  v.waypoints.push([+document.getElementById('wp-x').value, +document.getElementById('wp-y').value, -7]);
+  v.mode = 'waypoint';
+  document.getElementById('wp-list').innerHTML = v.waypoints.map((p,i)=>`<div>WP-${i+1} (${p[0]}, ${p[1]}, ${p[2]})</div>`).join('');
+};
+
+// Weather & Comm sliders
+[['env-tod','lbl-tod',v=>`${String(v).padStart(2,'0')}:00`,'tod'],
+ ['env-wind','lbl-wind',v=>`${(+v).toFixed(1)} m/s`,'wind'],
+ ['env-rain','lbl-rain',v=>(+v).toFixed(1),'rain'],
+ ['env-fog','lbl-fog',v=>(+v).toFixed(1),'fog'],
+ ['env-clock','lbl-clock',v=>`${(+v).toFixed(2)}x`,'clock']].forEach(([id,lbl,fmt,key]) => {
+  document.getElementById(id).oninput = e => {
+    state.scenario.weather[key] = +e.target.value;
+    document.getElementById(lbl).textContent = fmt(e.target.value);
+    if (key === 'wind') document.getElementById('hud-wind').textContent = `WIND ${(+e.target.value).toFixed(1)}m/s`;
+    renderSettings();
+  };
+});
+document.getElementById('env-comm-mode').onchange = e => { state.scenario.comm.mode = e.target.value; };
+document.getElementById('env-lat').oninput = e => { state.scenario.comm.latency = +e.target.value; document.getElementById('lbl-lat').textContent = `${e.target.value} ms`; };
+document.getElementById('env-loss').oninput = e => { state.scenario.comm.loss = +e.target.value; document.getElementById('lbl-loss').textContent = `${e.target.value}%`; };
+
+// Engine & Deploy view
+document.querySelectorAll('#engine-pills button').forEach(b => b.onclick = () => {
+  state.scenario.engine = b.dataset.engine;
+  document.querySelectorAll('#engine-pills button').forEach(x => x.classList.toggle('active', x === b));
+  renderSettings();
+});
+document.getElementById('eng-map').oninput = e => { state.scenario.map = e.target.value; renderSettings(); };
+document.getElementById('eng-host').oninput = e => { state.scenario.host = e.target.value; renderSettings(); };
+document.getElementById('eng-port').oninput = e => { state.scenario.port = +e.target.value; renderSettings(); };
+
+document.getElementById('template-list').innerHTML = TEMPLATES.map(t => `
+  <button class="w-full text-left px-2.5 py-2 rounded hover:bg-[#1e2128] border border-transparent hover:border-[#2c303a] flex items-center justify-between" data-tid="${t.id}">
+    <div><div class="font-medium text-[12px]">${t.name}</div><div class="text-[11px] text-[#64748b]">${t.desc}</div></div>
+    <span class="text-[11px] text-[#3b82f6] shrink-0 ml-2">载入</span>
+  </button>`).join('');
+document.querySelectorAll('#template-list [data-tid]').forEach(b => b.onclick = () => {
+  pushHistory(); state.running = false; state.sim = null;
+  state.scenario = createTemplate(b.dataset.tid); state.selectedId = state.scenario.vehicles[0]?.id || '';
+  syncAll(); switchTab('studio'); showToast(`已载入：${state.scenario.name}`);
+});
+
+document.getElementById('btn-copy-json').onclick = () => {
+  const txt = generateSettingsJson();
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(()=>{});
+  showToast('已复制 settings.json 到剪贴板');
+};
+document.getElementById('btn-dl-json').onclick = () => { downloadText('settings.json', generateSettingsJson()); showToast('已下载 settings.json'); };
+document.getElementById('btn-export-settings').onclick = () => { downloadText('settings.json', generateSettingsJson()); showToast('已导出最新 settings.json'); };
+document.getElementById('btn-dl-bundle').onclick = () => {
+  const py = `# AirSim Studio Portable Mission Runner\nimport json\nSETTINGS = ${generateSettingsJson()}\nprint("Loaded mission:", SETTINGS["Engine"], "Vehicles:", list(SETTINGS["Vehicles"].keys()))\n`;
+  downloadText('run_mission.py', py, 'text/x-python');
+  showToast('已导出便携运行脚本 run_mission.py');
+};
+
+document.getElementById('btn-releases').onclick = () => {
+  openModal('官方仿真器最新版本与地图包', `
+    <table class="w-full text-left text-[12px] border-collapse">
+      <thead class="text-[#8b91a0] border-b border-[#262930]"><tr><th class="py-2">仿真器</th><th class="py-2">版本</th><th class="py-2">推荐地图包</th><th class="py-2">链接</th></tr></thead>
+      <tbody class="divide-y divide-[#22252c] mono">${RELEASES.map(r=>`
+        <tr><td class="py-2.5 font-sans font-medium">${r.engine}</td><td class="py-2.5">${r.ver}</td><td class="py-2.5 text-[#94a3b8]">${r.asset}</td><td class="py-2.5"><a href="${r.url}" target="_blank" rel="noopener" class="text-[#3b82f6] hover:underline font-sans">GitHub ↗</a></td></tr>`).join('')}
+      </tbody>
+    </table>`);
+};
+
+// Save Replay, Batch, Replay Player
+document.getElementById('btn-save-replay').onclick = () => {
+  if (!state.sim || !state.sim.frames.length) return showToast('请先开启「离线演练」运行几秒后再保存回放');
+  state.replays.unshift({
+    name: `${state.scenario.name} · 演练录制`,
+    scenario: JSON.parse(JSON.stringify(state.scenario)),
+    duration: +state.sim.time.toFixed(2),
+    frames: JSON.parse(JSON.stringify(state.sim.frames)),
+    events: JSON.parse(JSON.stringify(state.sim.events))
+  });
+  renderReplayLibrary();
+  switchTab('replay');
+  loadReplay(0);
+  showToast('演练已保存为标准回放');
+};
+
+document.getElementById('btn-run-batch').onclick = runBatch;
+document.getElementById('btn-batch-csv').onclick = () => {
+  if (!state.batchSummary) return showToast('请先运行一次批量评测');
+  const csv = 'Run,SpeedMult,Wind,Captured,CaptureTime,MinDist\n' + state.batchSummary.map(r=>`${r.idx},${r.sm},${r.ws},${r.captured},${r.capTime||''},${r.minDist}`).join('\n');
+  downloadText('batch_report.csv', csv, 'text/csv');
+};
+document.getElementById('btn-batch-json').onclick = () => {
+  if (!state.batchSummary) return showToast('请先运行一次批量评测');
+  downloadText('batch_report.json', JSON.stringify(state.batchSummary, null, 2));
+};
+
+document.getElementById('btn-rep-play').onclick = () => {
+  const rep = state.replays[state.activeReplayIdx];
+  if (!rep || !rep.frames.length) return;
+  state.replayPlaying = !state.replayPlaying;
+  document.getElementById('btn-rep-play').querySelector('span').textContent = state.replayPlaying ? '暂停' : '播放';
+  clearInterval(state.replayTimer);
+  if (state.replayPlaying) {
+    const spd = +document.getElementById('rep-speed').value || 1;
+    state.replayTimer = setInterval(() => {
+      state.replayFrame = (state.replayFrame + 1) % rep.frames.length;
+      document.getElementById('rep-scrub').value = state.replayFrame;
+      drawReplayFrame();
+    }, Math.max(20, 90 / spd));
+  }
+};
+document.getElementById('rep-scrub').oninput = e => { state.replayFrame = +e.target.value; drawReplayFrame(); };
+
+// Docs
+function renderDocs(q='') {
+  const list = DOCS.filter(d => !q || d.title.includes(q) || d.body.includes(q) || d.cat.includes(q));
+  const dl = document.getElementById('doc-list');
+  dl.innerHTML = list.map((d, i) => `<div class="px-3 py-2.5 cursor-pointer hover:bg-[#191b1f]" data-di="${i}"><div class="mono text-[10px] text-[#3b82f6]">${d.cat}</div><div class="text-[12.5px] font-medium mt-0.5">${d.title}</div></div>`).join('');
+  const showDoc = idx => {
+    const d = list[idx]; if (!d) return;
+    document.getElementById('doc-cat').textContent = d.cat;
+    document.getElementById('doc-title').textContent = d.title;
+    document.getElementById('doc-summary').textContent = d.summary;
+    document.getElementById('doc-body').textContent = d.body;
+  };
+  dl.querySelectorAll('[data-di]').forEach(el => el.onclick = () => showDoc(+el.dataset.di));
+  if (list.length) showDoc(0);
+}
+document.getElementById('doc-search').oninput = e => renderDocs(e.target.value.trim());
+
+// Command Palette (Ctrl+K) & Keyboard Shortcuts (WASD)
+function openCommandPalette() {
+  const cmds = [
+    ['切换：视口与编排', () => switchTab('studio')],
+    ['切换：引擎与部署', () => switchTab('engine')],
+    ['切换：批量评测', () => switchTab('batch')],
+    ['切换：轨迹回放', () => switchTab('replay')],
+    ['切换：文档库', () => switchTab('docs')],
+    ['动作：开始 / 停止 离线演练', toggleDryRun],
+    ['动作：运行批量参数扫描', () => { switchTab('batch'); runBatch(); }],
+    ['动作：导出 settings.json', () => downloadText('settings.json', generateSettingsJson())],
+    ...TEMPLATES.map(t => [`加载模板：${t.name}`, () => { state.scenario = createTemplate(t.id); state.sim = null; syncAll(); switchTab('studio'); }])
+  ];
+  openModal('命令面板 (Ctrl+K)', `
+    <input id="cmd-in" type="text" placeholder="输入命令或模板名称…" class="studio-input w-full mb-3 py-2" />
+    <div id="cmd-list" class="space-y-1 max-h-64 overflow-y-auto"></div>`);
+  const render = q => {
+    const f = cmds.filter(c => !q || c[0].toLowerCase().includes(q.toLowerCase()));
+    const cl = document.getElementById('cmd-list');
+    cl.innerHTML = f.map((c,i) => `<button class="w-full text-left px-3 py-2 rounded hover:bg-[#22252c] text-[12.5px]" data-ci="${i}">${c[0]}</button>`).join('');
+    cl.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => { closeModal(); f[+b.dataset.ci][1](); });
+  };
+  render('');
+  const inp = document.getElementById('cmd-in');
+  inp.oninput = e => render(e.target.value);
+  inp.focus();
+}
+document.getElementById('btn-cmd').onclick = openCommandPalette;
+
+window.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCommandPalette(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); document.getElementById('btn-undo').click(); return; }
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  const k = e.key.toLowerCase();
+  if (k === 'w') applyTeleop(10, 0, 0);
+  else if (k === 's') applyTeleop(-8, 0, 0);
+  else if (k === 'a') applyTeleop(0, -9, 0);
+  else if (k === 'd') applyTeleop(0, 9, 0);
+  else if (k === ' ') { e.preventDefault(); applyTeleop(0, 0, 0); }
+});
+
+window.addEventListener('resize', resizeThree);
+
+// Boot
+window.addEventListener('load', () => {
+  if (window.lucide) lucide.createIcons();
+  initThree();
+  initCharts();
+  syncAll();
+  renderDocs('');
+  renderReplayLibrary();
+  requestAnimationFrame(mainLoop);
+});
+
+    // =========================================================================
+    // V3.1 FULL FEATURE & BACKEND API INTEGRATION LAYER
+    // =========================================================================
+    const redoStack = [];
+    let engPreviewMode = 'settings'; // 'settings' | 'dist'
+    let currentLang = 'zh';
+    const AUTOSAVE_KEY = 'airsim_studio_v31_autosave';
+
+    function saveDraftLocal() {
+      try {
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ ts: Date.now(), scenario }));
+      } catch (_) {}
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        window.StudioBackend.putAutosave(scenario).catch(() => {});
+      }
+    }
+
+    const _origPushHistory = pushHistory;
+    pushHistory = function() {
+      redoStack.length = 0;
+      _origPushHistory();
+      saveDraftLocal();
+    };
+
+    document.getElementById('btn-redo').addEventListener('click', () => {
+      if (!redoStack.length) { showToast('没有可重做的操作'); return; }
+      historyStack.push(JSON.stringify(scenario));
+      scenario = JSON.parse(redoStack.pop());
+      sim = createSim(scenario);
+      syncAll();
+      showToast('已重做上一步操作');
+    });
+
+    // Enhance Undo to push into redoStack
+    document.getElementById('btn-undo').addEventListener('click', () => {
+      redoStack.push(JSON.stringify(scenario));
+    }, true);
+
+    // Keyboard Ctrl+Y for Redo
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        document.getElementById('btn-redo').click();
+      }
+    });
+
+    // Dark / Light Theme Toggle
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      document.documentElement.classList.toggle('light-theme');
+      const isLight = document.documentElement.classList.contains('light-theme');
+      showToast(isLight ? '已切换至浅色工作台皮肤' : '已切换至深色专业创作皮肤');
+    });
+
+    // ZH / EN Language Toggle
+    const I18N_MAP = {
+      studio: ['视口与编排', 'Viewport & Scene'],
+      engine: ['引擎与部署', 'Engine & Deploy'],
+      batch: ['批量评测', 'Batch Eval'],
+      replay: ['轨迹回放', 'Replay'],
+      docs: ['文档库', 'Docs']
+    };
+    document.getElementById('btn-lang').addEventListener('click', () => {
+      currentLang = currentLang === 'zh' ? 'en' : 'zh';
+      document.getElementById('btn-lang').textContent = currentLang === 'zh' ? 'EN' : '中';
+      document.querySelectorAll('#main-tabs .nav-tab').forEach(btn => {
+        const key = btn.dataset.tab;
+        if (I18N_MAP[key]) {
+          const icon = btn.querySelector('svg, i');
+          btn.textContent = '';
+          if (icon) btn.appendChild(icon);
+          btn.appendChild(document.createTextNode(I18N_MAP[key][currentLang === 'zh' ? 0 : 1]));
+        }
+      });
+      showToast(currentLang === 'zh' ? '界面语言：中文' : 'UI Language: English');
+    });
+
+    // Yaw + Snow listeners
+    const slYaw = document.getElementById('sl-yaw');
+    if (slYaw) {
+      slYaw.addEventListener('input', (e) => {
+        document.getElementById('val-yaw').textContent = Number(e.target.value).toFixed(1);
+        const vid = document.getElementById('teleop-target').value;
+        if (window.StudioBackend && window.StudioBackend.connected && vid) {
+          const v = scenario.vehicles.find(x => x.id === vid);
+          window.StudioBackend.rpcTeleop(vid, v ? v.type : 'drone', {
+            vx: Number(document.getElementById('sl-vx').value),
+            vy: Number(document.getElementById('sl-vy').value),
+            vz: Number(document.getElementById('sl-vz').value),
+            yaw_rate: Number(e.target.value)
+          }).catch(() => {});
+        }
+      });
+    }
+    const envSnow = document.getElementById('env-snow');
+    if (envSnow) {
+      envSnow.addEventListener('input', (e) => {
+        scenario.weather.snow = Number(e.target.value);
+        document.getElementById('lbl-snow').textContent = scenario.weather.snow.toFixed(1);
+        renderSettings();
+      });
+    }
+
+    // Distributed Config Preview Generator
+    function generateDistributedJson() {
+      const hosts = (document.getElementById('dist-hosts').value || '127.0.0.1:41451')
+        .split(',').map(s => s.trim()).filter(Boolean);
+      const nodes = hosts.map((hp, idx) => {
+        const parts = hp.split(':');
+        const port = parts[1] ? Number(parts[1]) : (scenario.engine === 'Project AirSim' ? 8989 : 41451);
+        return {
+          node_id: `worker-${idx + 1}`,
+          role: idx === 0 ? 'master' : 'worker',
+          host: parts[0],
+          rpc_port: port,
+          assigned_vehicles: scenario.vehicles.filter((_, i) => i % hosts.length === idx).map(v => v.id),
+          sync_mode: hosts.length > 1 ? 'lockstep' : 'local'
+        };
+      });
+      return JSON.stringify({
+        schema: 'airsim-studio/distributed/v1',
+        engine: scenario.engine,
+        clock_speed: scenario.weather.clock_speed || 1.0,
+        comm_bus: scenario.comm,
+        nodes
+      }, null, 2);
+    }
+
+    const _origRenderSettings = renderSettings;
+    renderSettings = function() {
+      if (engPreviewMode === 'dist') {
+        document.getElementById('settings-code').textContent = generateDistributedJson();
+      } else {
+        _origRenderSettings();
+      }
+    };
+
+    document.getElementById('eng-tab-settings').addEventListener('click', () => {
+      engPreviewMode = 'settings';
+      document.getElementById('eng-tab-settings').classList.add('active');
+      document.getElementById('eng-tab-dist').classList.remove('active');
+      renderSettings();
+    });
+    document.getElementById('eng-tab-dist').addEventListener('click', () => {
+      engPreviewMode = 'dist';
+      document.getElementById('eng-tab-dist').classList.add('active');
+      document.getElementById('eng-tab-settings').classList.remove('active');
+      renderSettings();
+    });
+    document.getElementById('btn-dist-refresh').addEventListener('click', () => {
+      engPreviewMode = 'dist';
+      document.getElementById('eng-tab-dist').classList.add('active');
+      document.getElementById('eng-tab-settings').classList.remove('active');
+      renderSettings();
+      showToast('已刷新多机分布式节点拓扑');
+    });
+
+    // Local Map Scanner & Import
+    function renderMapList(maps) {
+      const box = document.getElementById('eng-map-list');
+      if (!maps || !maps.length) {
+        box.innerHTML = '<div class="px-2 py-1 text-[#8b91a0]">未扫描到本地 .exe 地图，可手动输入路径导入</div>';
+        return;
+      }
+      box.innerHTML = maps.map(m => `
+        <div class="px-2 py-1 rounded bg-[#131417] border border-[#262930] hover:border-[#3b82f6] cursor-pointer flex justify-between items-center gap-2 map-pick-row" data-path="${m.path}">
+          <span class="truncate" title="${m.path}">${m.name}</span>
+          <span class="text-[10px] text-[#3b82f6] shrink-0">${m.source === 'manual' ? '已导入' : '自动发现'}</span>
+        </div>
+      `).join('');
+      box.querySelectorAll('.map-pick-row').forEach(row => {
+        row.addEventListener('click', () => {
+          document.getElementById('eng-map-path').value = row.dataset.path;
+          document.getElementById('eng-map').value = row.querySelector('span').textContent.replace(/\.exe$/i, '');
+          showToast('已选中地图：' + row.querySelector('span').textContent);
+        });
+      });
+    }
+
+    document.getElementById('btn-scan-maps').addEventListener('click', async () => {
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        try {
+          const res = await window.StudioBackend.scanMaps();
+          renderMapList(res.maps);
+          showToast(`扫描完成：发现 ${res.count} 个本地仿真地图`);
+        } catch (err) { showToast('扫描失败：' + err.message); }
+      } else {
+        renderMapList([
+          { name: 'Blocks.exe (示例)', path: 'C:/AirSim/Blocks/Blocks.exe', source: 'auto' },
+          { name: 'AirSimNH.exe (示例)', path: 'C:/AirSim/AirSimNH/AirSimNH.exe', source: 'auto' }
+        ]);
+        showToast('画布预览模式：已展示示例地图；运行本地 Python 后端可真实扫描磁盘');
+      }
+    });
+
+    document.getElementById('btn-import-map').addEventListener('click', async () => {
+      const mp = document.getElementById('eng-map-path').value.trim();
+      if (!mp) { showToast('请输入地图 .exe 或 .uproject 路径'); return; }
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        try {
+          const res = await window.StudioBackend.importMap(mp);
+          const scan = await window.StudioBackend.scanMaps();
+          renderMapList(scan.maps);
+          showToast(res.warning ? res.warning : '地图路径已导入并登记');
+        } catch (err) { showToast('导入失败：' + err.message); }
+      } else {
+        renderMapList([{ name: mp.split(/[\\/]/).pop() || mp, path: mp, source: 'manual' }]);
+        showToast('已在当前会话登记地图路径');
+      }
+    });
+
+    // Simulator Lifecycle Start / Stop / Restart + Real RPC Connect
+    function appendDiag(msg) {
+      const el = document.getElementById('sim-diag-log');
+      const ts = new Date().toTimeString().slice(0, 8);
+      el.textContent = `[${ts}] ${msg}\n` + el.textContent;
+    }
+
+    document.getElementById('btn-sim-start').addEventListener('click', async () => {
+      const exe = document.getElementById('eng-map-path').value.trim();
+      const renderMode = document.getElementById('eng-render').value;
+      const args = renderMode === 'headless' ? ['-RenderOffscreen', '-nullrhi'] : ['-ResX=1280', '-ResY=720', '-windowed'];
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        try {
+          const res = await window.StudioBackend.simStart(exe, args);
+          document.getElementById('sim-proc-status').textContent = res.running ? '运行中' : '未启动';
+          appendDiag(res.message);
+          showToast(res.message);
+        } catch (err) { appendDiag('启动失败：' + err.message); showToast(err.message); }
+      } else {
+        appendDiag('画布沙盒模式无法拉起本地 .exe，请下载工程包运行 python -m airsim_studio');
+        showToast('请在本地运行 python -m airsim_studio 以真实启动 UE 仿真器');
+      }
+    });
+
+    document.getElementById('btn-sim-stop').addEventListener('click', async () => {
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        const res = await window.StudioBackend.simStop();
+        document.getElementById('sim-proc-status').textContent = '已停止';
+        appendDiag(res.message);
+        showToast(res.message);
+      } else {
+        appendDiag('当前未运行本地仿真器进程');
+      }
+    });
+
+    document.getElementById('btn-sim-restart').addEventListener('click', async () => {
+      const exe = document.getElementById('eng-map-path').value.trim();
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        const res = await window.StudioBackend.simRestart(exe);
+        document.getElementById('sim-proc-status').textContent = res.running ? '运行中' : '未启动';
+        appendDiag(res.message);
+        showToast(res.message);
+      } else {
+        appendDiag('画布模式仅支持离线沙盒重启（请点击 3D 视口下方重置按钮）');
+      }
+    });
+
+    document.getElementById('btn-rpc-connect').addEventListener('click', async () => {
+      const host = document.getElementById('eng-host').value.trim() || '127.0.0.1';
+      const port = Number(document.getElementById('eng-port').value) || 41451;
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        try {
+          const res = await window.StudioBackend.rpcConnect(scenario.engine, host, port);
+          document.getElementById('sim-proc-status').textContent = res.connected ? `RPC 已连 (${res.sdk_used})` : 'RPC 未连通';
+          appendDiag(res.connected ? `已连接 ${host}:${port} (${res.sdk_used})` : (res.last_error || '连接失败'));
+          showToast(res.connected ? `RPC 已连接 ${host}:${port}` : res.last_error);
+        } catch (err) { appendDiag('RPC 异常：' + err.message); }
+      } else {
+        appendDiag(`画布模式无法直连本机 ${host}:${port}，本地运行 python -m airsim_studio 后自动启用真实 RPC`);
+        showToast('运行本地后端即可直连真实 AirSim RPC');
+      }
+    });
+
+    // Backup-Safe Deploy to ~/Documents/AirSim/settings.json
+    document.getElementById('btn-deploy-local').addEventListener('click', async () => {
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        try {
+          const res = await window.StudioBackend.deploySettings(scenario);
+          appendDiag(res.message);
+          showToast(res.message);
+        } catch (err) { showToast('部署失败：' + err.message); }
+      } else {
+        downloadText('settings.json', generateSettingsJson(), 'application/json');
+        showToast('画布模式已下载 settings.json；本地运行后端可自动备份并一键写入 AirSim 目录');
+      }
+    });
+
+    // Override Mission Bundle Export to download real ZIP when Python backend is connected
+    document.getElementById('btn-dl-bundle').addEventListener('click', async (e) => {
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        e.stopImmediatePropagation();
+        try {
+          const hosts = (document.getElementById('dist-hosts').value || '127.0.0.1:41451').split(',').map(s => s.trim()).filter(Boolean);
+          const blob = await window.StudioBackend.exportBundleZip(scenario, hosts);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = 'airsim_mission_bundle.zip'; a.click();
+          URL.revokeObjectURL(url);
+          showToast('已导出完整便携任务包 ZIP（含 settings.json + scenario.json + run_mission.py + distributed_config.json）');
+        } catch (err) { showToast('导出失败：' + err.message); }
+      }
+    }, true);
+
+    // Custom Algorithm Plugin Creator Modal (delegated click on #btn-new-plugin)
+    document.getElementById('insp-props').addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'btn-new-plugin') {
+        openModal('新建自定义控制算法插件', `
+          <div class="space-y-2.5 text-[12px]">
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block text-[11px] text-[#8b91a0] mb-1">插件 ID (英文)</label><input id="np-id" value="custom_pid_v1" class="studio-input w-full mono" /></div>
+              <div><label class="block text-[11px] text-[#8b91a0] mb-1">显示名称</label><input id="np-name" value="自定义 PID 拦截算法" class="studio-input w-full" /></div>
+            </div>
+            <div><label class="block text-[11px] text-[#8b91a0] mb-1">默认参数 JSON（自动生成属性表单）</label>
+              <input id="np-params" value='{"max_speed": 14, "kp": 1.8, "kd": 0.25, "capture_radius": 3.0}' class="studio-input w-full mono" />
+            </div>
+            <div><label class="block text-[11px] text-[#8b91a0] mb-1">算法 Python 代码</label>
+              <textarea id="np-code" rows="6" class="studio-input w-full mono text-[11.5px]">def step(state, target, params):
+    dx = target.x - state.x
+    dy = target.y - state.y
+    kp = params.get("kp", 1.8)
+    return {"vx": dx * kp, "vy": dy * kp, "vz": 0.0}</textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button id="np-cancel" class="studio-btn">取消</button>
+              <button id="np-save" class="studio-btn studio-btn-primary">保存并应用插件</button>
+            </div>
+          </div>
+        `);
+        document.getElementById('np-cancel').addEventListener('click', closeModal);
+        document.getElementById('np-save').addEventListener('click', async () => {
+          const pid = document.getElementById('np-id').value.trim() || 'custom_algo';
+          const name = document.getElementById('np-name').value.trim() || pid;
+          let params = { max_speed: 12, kp: 1.5 };
+          try { params = JSON.parse(document.getElementById('np-params').value); } catch (_) {}
+          const code = document.getElementById('np-code').value;
+          const v = scenario.vehicles.find(x => x.id === selectedId);
+          PLUGINS[pid] = { label: name, type: v ? v.type : 'drone', defaults: params, code };
+          if (v) { v.controller = pid; v.params = { ...params }; }
+          if (window.StudioBackend && window.StudioBackend.connected) {
+            await window.StudioBackend.savePlugin({ id: pid, name, vehicle_type: v ? v.type : 'drone', params, code }).catch(() => {});
+          }
+          closeModal();
+          syncAll();
+          showToast(`插件「${name}」已保存并绑定`);
+        });
+      }
+    });
+
+    // When Python backend connects, hydrate status badge, real plugins, and disk replays!
+    window.addEventListener('studio-backend-ready', async (ev) => {
+      const info = ev.detail || {};
+      const badge = document.getElementById('foot-backend');
+      if (badge) {
+        badge.textContent = `Python 后端已连接 (${info.api_count || 22} APIs · Py ${info.python || ''})`;
+        badge.className = 'mono text-[#22c55e]';
+      }
+      appendDiag(`Python 后端就绪 · 配置文件默认目录: ${info.airsim_settings_path || ''}`);
+      try {
+        const pl = await window.StudioBackend.listPlugins();
+        (pl.plugins || []).forEach(p => {
+          if (p.id && !PLUGINS[p.id]) {
+            PLUGINS[p.id] = { label: p.name || p.id, type: p.vehicle_type || 'drone', defaults: p.params || {}, code: p.code || '' };
+          }
+        });
+      } catch (_) {}
+      renderInspector();
+    });
+
+    // =========================================================================
+    // V3.2 REAL-WORLD ALGORITHMS (DRONE + CAR CHASER/TARGET), OBSTACLE & COMM CONTROL
+    // =========================================================================
+    Object.assign(PLUGINS, {
+      pn_intercept_drone: {
+        label: '无人机比例导引拦截 (PN Intercept)',
+        type: 'drone',
+        defaults: { max_speed: 15, lead_gain: 1.35, nav_constant: 3.0, altitude_offset_m: -3.0 },
+        code: 'def step(ctx):\n    # Predict high-speed car/drone target lead position\n    t_go = min(3.0, dist / max_speed) * lead_gain\n    pred = target.pos + target.vel * t_go\n    return velocity_towards(pred, max_speed)'
+      },
+      apf_avoid_pursuit_drone: {
+        label: '无人机人工势场避障追逐 (APF)',
+        type: 'drone',
+        defaults: { max_speed: 13, safety_margin_m: 6.0, repulsion_gain: 1.2 },
+        code: 'def step(ctx):\n    # Combine target attraction + 3D static/dynamic obstacle repulsion\n    v = attract(target) + repulse(obstacles, safety_margin_m) * repulsion_gain\n    return clamp_speed(v, max_speed)'
+      },
+      cooperative_encircle_drone: {
+        label: '多机协同包抄合围 (Cooperative Encircle)',
+        type: 'drone',
+        defaults: { max_speed: 13.5, encircle_radius_m: 7.0, tighten_dist_m: 16.0 },
+        code: 'def step(ctx):\n    # Assign angular slot via CommBus to prevent inter-chaser collisions\n    slot = 2 * pi * ctx.chaser_index / ctx.chaser_count\n    return move_to_slot(target, slot, encircle_radius_m)'
+      },
+      intercept_block_car: {
+        label: '车辆前向预判封堵 (Roadblock Intercept)',
+        type: 'car',
+        defaults: { max_speed: 15.5, lead_time_s: 1.6, safety_margin_m: 4.5 },
+        code: 'def step(ctx):\n    # Ackermann ground vehicle predictive roadblock interception\n    goal = target.pos + target.vel * lead_time_s\n    return ackermann_steer(goal, max_speed)'
+      },
+      evade_3d_jink_drone: {
+        label: '无人机目标 3D 机动逃逸 (3D Jink Evade)',
+        type: 'drone',
+        defaults: { max_speed: 10.5, jink_freq: 0.9, boundary_m: 46.0 },
+        code: 'def step(ctx):\n    # 3D evasion with lateral jinking, altitude shifts & obstacle avoidance\n    return flee_chasers_3d(ctx.all_vehicles, ctx.obstacles)'
+      },
+      evade_ackermann_car: {
+        label: '汽车目标地面机动逃逸 (Ackermann Evade)',
+        type: 'car',
+        defaults: { max_speed: 11.5, weave_amp: 0.45, boundary_m: 46.0 },
+        code: 'def step(ctx):\n    # Ground car target evading aerial drones & pursuit cars under Ackermann constraints\n    return ackermann_evade(ctx.all_vehicles, ctx.obstacles)'
+      },
+      cover_seeking_car: {
+        label: '汽车目标寻掩体脱锁 (Cover Seeking Car)',
+        type: 'car',
+        defaults: { max_speed: 11.0, standoff_m: 4.5 },
+        code: 'def step(ctx):\n    # Drive behind nearest building relative to chaser to break aerial LOS\n    cover = opposite_side(nearest_obstacle, nearest_chaser, standoff_m)\n    return ackermann_steer(cover, max_speed)'
+      }
+    });
+
+    // High-level Arm / Takeoff / Land / Hover commands
+    document.querySelectorAll('.hl-cmd').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const cmd = btn.dataset.cmd;
+        const vid = document.getElementById('teleop-target').value || (scenario.vehicles[0] && scenario.vehicles[0].id) || 'D1';
+        if (window.StudioBackend && window.StudioBackend.connected) {
+          try {
+            const res = await window.StudioBackend.rpcCommand(vid, cmd);
+            showToast(res.message || `已向 ${vid} 下发 ${cmd.toUpperCase()} 指令 (${res.mode})`);
+          } catch (err) { showToast('指令失败：' + err.message); }
+        } else {
+          if (cmd === 'hover') applyTeleop(0, 0, 0);
+          showToast(`离线沙盒已执行 ${vid} -> ${cmd.toUpperCase()}（连接本地后端可下发真实 AirSim RPC）`);
+        }
+      });
+    });
+
+    // Real-World RF Comm Bus Controls (Range / 3D LOS / Jamming / Message Injection)
+    const envRange = document.getElementById('env-range');
+    const envLos = document.getElementById('env-los');
+    const envJam = document.getElementById('env-jam');
+    function syncCommBackend() {
+      const cfg = {
+        mode: document.getElementById('env-comm-mode').value,
+        latency_ms: Number(document.getElementById('env-lat').value),
+        packet_loss_pct: Number(document.getElementById('env-loss').value),
+        max_range_m: envRange ? Number(envRange.value) : 120,
+        los_occlusion: envLos ? envLos.checked : true,
+        jamming: envJam ? envJam.checked : false
+      };
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        window.StudioBackend.commConfig(cfg).catch(() => {});
+      }
+    }
+    if (envRange) envRange.addEventListener('input', (e) => {
+      document.getElementById('lbl-range').textContent = e.target.value + ' m';
+      syncCommBackend();
+    });
+    if (envLos) envLos.addEventListener('change', () => {
+      syncCommBackend();
+      showToast(envLos.checked ? '已开启 3D 建筑视线遮挡与 RF 衰减' : '已关闭 3D 遮挡衰减');
+    });
+    if (envJam) envJam.addEventListener('change', () => {
+      syncCommBackend();
+      showToast(envJam.checked ? '警告：已激活电磁干扰（通信全链阻断）' : '已解除电磁干扰，通信链路恢复');
+    });
+
+    const btnEnc = document.getElementById('btn-comm-encircle');
+    if (btnEnc) btnEnc.addEventListener('click', async () => {
+      const src = (scenario.vehicles[0] && scenario.vehicles[0].id) || 'D1';
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        const res = await window.StudioBackend.commSend(src, '*', 'leader_cmd', { cmd: 'encircle', radius_m: 7.0 });
+        showToast(`已通过通信总线广播合围指令（触达 ${(res.sent || []).length} 个节点）`);
+      } else {
+        showToast('已向全队广播合围指令（本地后端运行可查看逐包 RSSI 与丢包日志）');
+      }
+    });
+
+    const btnSight = document.getElementById('btn-comm-sighting');
+    if (btnSight) btnSight.addEventListener('click', async () => {
+      const src = (scenario.vehicles[0] && scenario.vehicles[0].id) || 'D1';
+      const tgt = scenario.vehicles.find(v => v.role === 'target') || scenario.vehicles[scenario.vehicles.length - 1];
+      const payload = tgt ? { target_id: tgt.id, target_kind: tgt.type, pos: tgt.pos } : { target_id: 'T1', pos: [20, 15, 0] };
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        const res = await window.StudioBackend.commSend(src, '*', 'target_sighting', payload);
+        showToast(`已共享目标 ${payload.target_id} 坐标至队友（${(res.sent || []).length} 条链路）`);
+      } else {
+        showToast(`已共享目标 ${payload.target_id} 坐标至全队`);
+      }
+    });
+
+    // =========================================================================
+    // V4.0 RICH OBSTACLES (8 SHAPES x 12 CATEGORIES x 9 3D TRAJECTORIES),
+    //      MAVLINK V2 DECODER & LIVE AIRSIM VIDEO STREAM BRIDGE
+    // =========================================================================
+    const OBS_SHAPES = [
+      ['box', '立方体 / 建筑 (Box)'], ['cylinder', '圆柱 / 桥墩 (Cylinder)'],
+      ['sphere', '球体 / 浮空气球 (Sphere)'], ['cone', '锥体 / 塔尖 (Cone)'],
+      ['capsule', '胶囊体 (Capsule)'], ['wall', '墙体 / 围栏 (Wall)'],
+      ['arch_bridge', '拱桥 / 门洞 (Arch Bridge)'], ['custom_mesh', '自定义 UE StaticMesh']
+    ];
+    const OBS_CATEGORIES = [
+      ['building', '建筑楼宇'], ['tree', '树木植被'], ['fence', '围栏护栏'],
+      ['barrier', '道路路障'], ['bridge', '桥梁门洞'], ['moving_platform', '移动平台'],
+      ['aerial_balloon', '高空气球'], ['bird_flock', '飞鸟群'], ['pedestrian', '行人目标'],
+      ['traffic_vehicle', '社会交通车'], ['crane_arm', '塔吊悬臂'], ['no_fly_zone', '禁飞区边界']
+    ];
+    const OBS_TRAJECTORIES = [
+      ['static', '静止 (static)'], ['waypoint_patrol', '3D 航点往返 (waypoint)'],
+      ['rect_patrol', '矩形巡逻 (rect)'], ['spline_curve', '平滑样条 (spline)'],
+      ['helix_climb', '3D 螺旋升降 (helix_climb)'], ['figure_eight', '3D 8字航线 (figure_eight)'],
+      ['flee_drone', '遇机逃逸 (flee_drone)'], ['follow_chaser', '主动跟随阻挡 (follow_chaser)'],
+      ['random_walk', '随机游走 (random_walk)']
+    ];
+
+    // Enhance renderInspector for obstacles so every rich attribute is editable
+    const _origRenderInspectorV4 = renderInspector;
+    renderInspector = function() {
+      const o = scenario.obstacles.find(x => x.id === selectedId);
+      if (!o) return _origRenderInspectorV4();
+      o.shape = o.shape || 'box';
+      o.speed = o.speed ?? 3.5;
+      o.radius = o.radius ?? 10;
+      o.blocks_los = o.blocks_los ?? true;
+      o.ue_asset = o.ue_asset || 'Cube';
+      const box = document.getElementById('insp-props');
+      box.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div class="font-semibold text-[13px]">${o.id} · 动态障碍物</div>
+          <span class="mono text-[10.5px] text-[#3b82f6]">${o.shape}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[10.5px] text-[#8b91a0] mb-1">几何形状</label>
+            <select id="obs-shape" class="studio-input w-full">${OBS_SHAPES.map(([k,l])=>`<option value="${k}" ${o.shape===k?'selected':''}>${l}</option>`).join('')}</select>
+          </div>
+          <div><label class="block text-[10.5px] text-[#8b91a0] mb-1">真实场景类别</label>
+            <select id="obs-cat" class="studio-input w-full">${OBS_CATEGORIES.map(([k,l])=>`<option value="${k}" ${o.cat===k?'selected':''}>${l}</option>`).join('')}</select>
+          </div>
+        </div>
+        <div><label class="block text-[10.5px] text-[#8b91a0] mb-1">3D 飞行 / 地面运动轨迹</label>
+          <select id="obs-motion" class="studio-input w-full">${OBS_TRAJECTORIES.map(([k,l])=>`<option value="${k}" ${o.motion===k?'selected':''}>${l}</option>`).join('')}</select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[10.5px] text-[#8b91a0] mb-1">运动速度 (m/s)</label><input id="obs-speed" type="number" step="0.5" value="${o.speed}" class="studio-input w-full mono" /></div>
+          <div><label class="block text-[10.5px] text-[#8b91a0] mb-1">轨迹半径 (m)</label><input id="obs-rad" type="number" step="1" value="${o.radius}" class="studio-input w-full mono" /></div>
+        </div>
+        <div><label class="block text-[10.5px] text-[#8b91a0] mb-1">3D 尺寸 (长/宽/高 m)</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <input id="obs-sx" type="number" value="${o.size[0]}" class="studio-input w-full mono" />
+            <input id="obs-sy" type="number" value="${o.size[1]}" class="studio-input w-full mono" />
+            <input id="obs-sz" type="number" value="${o.size[2]}" class="studio-input w-full mono" />
+          </div>
+        </div>
+        <div><label class="block text-[10.5px] text-[#8b91a0] mb-1">UE 资产 / StaticMesh 名称 (simSpawnObject)</label>
+          <input id="obs-asset" type="text" value="${o.ue_asset}" class="studio-input w-full mono text-[11.5px]" />
+        </div>
+        <label class="flex items-center gap-2 text-[11.5px] text-[#cbd5e1] cursor-pointer">
+          <input id="obs-los" type="checkbox" ${o.blocks_los?'checked':''} class="accent-[#3b82f6]" />
+          <span>阻挡 3D 视觉与 RF 通信视线 (Blocks LOS)</span>
+        </label>
+      `;
+      const pushObs = () => {
+        pushHistory();
+        o.shape = document.getElementById('obs-shape').value;
+        o.cat = document.getElementById('obs-cat').value;
+        o.motion = document.getElementById('obs-motion').value;
+        o.speed = Number(document.getElementById('obs-speed').value) || 0;
+        o.radius = Number(document.getElementById('obs-rad').value) || 10;
+        o.size = [Number(document.getElementById('obs-sx').value)||5, Number(document.getElementById('obs-sy').value)||5, Number(document.getElementById('obs-sz').value)||8];
+        o.ue_asset = document.getElementById('obs-asset').value.trim() || 'Cube';
+        o.blocks_los = document.getElementById('obs-los').checked;
+        if (window.StudioBackend && window.StudioBackend.connected) {
+          window.StudioBackend.controlObstacle({
+            obstacle_id: o.id, motion_mode: o.motion, motion_speed: o.speed,
+            patrol_radius: o.radius, pose: o.pos, asset_name: o.ue_asset
+          }).catch(() => {});
+        }
+        rebuildThreeMeshes();
+        renderOutliner();
+      };
+      ['obs-shape','obs-cat','obs-motion','obs-speed','obs-rad','obs-sx','obs-sy','obs-sz','obs-asset','obs-los'].forEach(id => {
+        document.getElementById(id).addEventListener('change', pushObs);
+      });
+    };
+
+    // Local in-browser MAVLink v2 Packet Recorder + Decoder (falls back gracefully when offline, uses Python backend when connected)
+    const localProtocolLog = [
+      { protocol: 'MAVLink v2', src_id: 'D1', dst_id: 'D2', msg_name: 'HEARTBEAT', sysid: 1, seq: 1, crc_ok: true,
+        hex_frame: 'FD 09 00 00 01 01 01 00 00 00 00 00 00 00 02 0C 81 04 03 A4 7B',
+        decoded_fields: { type: 'QUADROTOR(2)', autopilot: 'PX4(12)', system_status: 'ACTIVE(4)' } },
+      { protocol: 'MAVLink v2', src_id: 'D1', dst_id: 'C1', msg_name: 'LOCAL_POSITION_NED', sysid: 1, seq: 2, crc_ok: true,
+        hex_frame: 'FD 1C 00 00 02 01 01 20 00 00 10 27 00 00 00 00 A0 C1 00 00 40 C1 00 00 00 C1 00 00 40 40 00 00 00 00 00 00 00 00 5A 1C',
+        decoded_fields: { x: -20.0, y: -12.0, z: -8.0, vx: 3.0, vy: 0.0, vz: 0.0 } },
+      { protocol: 'C-V2X (ETSI CAM)', src_id: 'C1', dst_id: 'T1', msg_name: 'CAM', sysid: 2, seq: 3, crc_ok: true,
+        hex_frame: 'V2X-CAM:C1->T1:SEQ=3',
+        decoded_fields: { station_id: 'C1', speed_mps: 11.4, heading_deg: 42.0, evasion_alert: false } }
+    ];
+
+    document.getElementById('btn-mavlink-decoder').addEventListener('click', async () => {
+      let records = localProtocolLog;
+      if (window.StudioBackend && window.StudioBackend.connected) {
+        try {
+          const res = await window.StudioBackend.protocolLog();
+          if (res.records && res.records.length) records = res.records;
+        } catch (_) {}
+      }
+      const rowsHtml = records.slice(-10).reverse().map(r => `
+        <div class="p-2 rounded bg-[#131417] border border-[#262930] space-y-1 text-[11px] mono">
+          <div class="flex justify-between">
+            <span class="text-[#3b82f6] font-semibold">${r.protocol} · ${r.msg_name}</span>
+            <span class="${r.crc_ok===false?'text-[#ef4444]':'text-[#22c55e]'}">${r.src_id} → ${r.dst_id} ${r.crc_ok===false?'CRC ERR':'CRC OK'}</span>
+          </div>
+          <div class="text-[#94a3b8] break-all text-[10px]">${r.hex_frame}</div>
+          <div class="text-[#cbd5e1] text-[10.5px]">${JSON.stringify(r.decoded_fields || {})}</div>
+        </div>
+      `).join('');
+
+      openModal('MAVLink v2 与多协议报文记录仪 / 解码器', `
+        <div class="space-y-3 text-[12px]">
+          <div class="flex gap-1.5">
+            <input id="mav-hex-input" type="text" placeholder="粘贴 MAVLink v2 十六进制帧 (FD ...)" value="${records[0].hex_frame}" class="studio-input flex-1 mono text-[11px]" />
+            <button id="btn-mav-decode" class="studio-btn studio-btn-primary">解码校验</button>
+          </div>
+          <pre id="mav-decode-out" class="p-2.5 rounded bg-[#0e1014] border border-[#262930] mono text-[11px] text-[#22c55e] max-h-28 overflow-auto">点击「解码校验」验证 X.25 CRC-16 并逐字段解析 MAVLink v2 报文</pre>
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-[#8b91a0] font-semibold">最近录制报文（MAVLink v2 / C-V2X / ROS2-DDS）</span>
+            <button id="btn-mav-export" class="text-[11px] text-[#3b82f6] hover:underline">导出 JSON 报文日志</button>
+          </div>
+          <div class="space-y-1.5 max-h-52 overflow-y-auto">${rowsHtml}</div>
+        </div>
+      `);
+
+      document.getElementById('btn-mav-decode').addEventListener('click', async () => {
+        const hex = document.getElementById('mav-hex-input').value.trim();
+        const out = document.getElementById('mav-decode-out');
+        if (window.StudioBackend && window.StudioBackend.connected) {
+          try {
+            const res = await window.StudioBackend.protocolDecode(hex);
+            out.textContent = JSON.stringify(res, null, 2);
+            return;
+          } catch (_) {}
+        }
+        // Lightweight JS MAVLink v2 header parser for offline Canvas preview
+        const bytes = hex.replace(/[^0-9a-fA-F]/g, '').match(/.{1,2}/g) || [];
+        if (bytes.length < 12 || bytes[0].toUpperCase() !== 'FD') {
+          out.textContent = '无效的 MAVLink v2 帧（起始字节必须为 0xFD）';
+          return;
+        }
+        const b = bytes.map(x => parseInt(x, 16));
+        const msgid = b[7] | (b[8] << 8) | (b[9] << 16);
+        const names = {0:'HEARTBEAT',1:'SYS_STATUS',32:'LOCAL_POSITION_NED',33:'GLOBAL_POSITION_INT',76:'COMMAND_LONG',84:'SET_POSITION_TARGET_LOCAL_NED',253:'STATUSTEXT'};
+        out.textContent = JSON.stringify({ protocol: 'MAVLink v2', payload_len: b[1], seq: b[4], sysid: b[5], compid: b[6], msgid, msg_name: names[msgid] || ('MSG_' + msgid) }, null, 2);
+      });
+
+      document.getElementById('btn-mav-export').addEventListener('click', () => {
+        downloadText('protocol_packets_log.json', JSON.stringify(records, null, 2), 'application/json');
+        showToast('已导出 MAVLink / 多协议报文日志');
+      });
+    });
+
+    // Hydrate Official Docs Hub from Python backend when connected
+    window.addEventListener('studio-backend-ready', async () => {
+      try {
+        const res = await window.StudioBackend.searchDocs('');
+        if (res.docs && res.docs.length) {
+          DOCS.length = 0;
+          res.docs.forEach(d => DOCS.push(d));
+          renderDocs('');
+        }
+      } catch (_) {}
+    });
+
+  </script>
+</body>
+</html>

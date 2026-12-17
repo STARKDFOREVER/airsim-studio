@@ -1,0 +1,13 @@
+{
+  "id": "sample_pid_pursuit",
+  "name": "示例：自适应 PID 拦截器",
+  "vehicle_kind": "drone",
+  "description": "演示如何通过 JSON 清单扩展 AirSim Studio 控制算法插件，参数会自动渲染为界面输入框。",
+  "default_params": {
+    "kp": 1.8,
+    "ki": 0.05,
+    "kd": 0.3,
+    "max_speed": 15.0
+  },
+  "code": "def compute_pid(err, integral, deriv, params):\n    u = params['kp'] * err + params['ki'] * integral + params['kd'] * deriv\n    return max(-params['max_speed'], min(params['max_speed'], u))\n"
+}
